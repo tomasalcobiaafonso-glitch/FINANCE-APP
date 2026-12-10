@@ -1,24 +1,16 @@
-import { redirect } from "next/navigation";
-import { signIn } from "@/auth";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { AuthShell } from "@/components/auth-shell";
+import { LoginForm } from "./form";
 
-export default function Login() {
-  async function login(form: FormData) {
-    "use server";
-    await signIn("credentials", { email: form.get("email"), password: form.get("password"), code: form.get("code"), redirect: false });
-    redirect("/");
-  }
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; reset?: string }> }) {
+  const { next, reset } = await searchParams;
   return (
-    <div className="grid min-h-screen place-items-center px-4">
-      <form action={login} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-8">
-        <div className="grid size-10 place-items-center rounded-xl bg-brand text-white">€</div>
-        <h1 className="text-xl font-semibold">Entrar</h1>
-        <input name="email" type="email" required autoComplete="email" placeholder="Email" className="h-11 w-full rounded-xl border border-border px-3 text-sm" />
-        <input name="password" type="password" required autoComplete="current-password" placeholder="Password" className="h-11 w-full rounded-xl border border-border px-3 text-sm" />
-        <input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="Código 2FA (se ativo)" className="h-11 w-full rounded-xl border border-border px-3 text-sm" />
-        <Button className="w-full" size="lg">Entrar</Button>
-        <a href="/recuperar" className="block text-center text-sm text-ink-2">Esqueci-me da password</a>
-      </form>
-    </div>
+    <AuthShell title="Entrar" subtitle={reset ? "Password alterada. Entre com a nova password." : undefined}>
+      <LoginForm next={next} />
+      <div className="flex justify-between text-sm">
+        <Link href="/recuperar" className="text-ink-2 hover:text-ink">Esqueci-me da password</Link>
+        <Link href="/registar" className="font-medium text-brand">Criar conta</Link>
+      </div>
+    </AuthShell>
   );
 }

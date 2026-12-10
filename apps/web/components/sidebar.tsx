@@ -1,20 +1,18 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ArrowLeftRight, Scale, Target, PiggyBank, Landmark, LineChart, FileText, Sparkles, Settings, Download } from "lucide-react";
+import { LayoutDashboard, ArrowLeftRight, Scale, PiggyBank, FileText, Sparkles, Settings, Wallet, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { logoutAction } from "@/lib/actions";
 
 const NAV = [
   { href: "/", label: "Visão geral", icon: LayoutDashboard },
   { href: "/movimentos", label: "Movimentos", icon: ArrowLeftRight },
   { href: "/acertos", label: "Acertos", icon: Scale },
+  { href: "/contas", label: "Contas", icon: Wallet },
   { href: "/orcamentos", label: "Orçamentos", icon: PiggyBank },
-  { href: "/objetivos", label: "Objetivos", icon: Target },
-  { href: "/patrimonio", label: "Património", icon: Landmark },
-  { href: "/investimentos", label: "Investimentos", icon: LineChart },
   { href: "/documentos", label: "Arquivo", icon: FileText },
   { href: "/copiloto", label: "Copiloto IA", icon: Sparkles },
-  { href: "/relatorios", label: "Relatórios", icon: Download },
   { href: "/definicoes", label: "Definições", icon: Settings },
 ];
 
@@ -36,9 +34,9 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="mt-auto rounded-xl bg-brand-soft p-3 text-xs text-ink-2">
-        <span className="font-medium text-ink">Dica:</span> carrega <kbd className="rounded border border-border bg-surface px-1">N</kbd> para um novo movimento.
-      </div>
+      <form action={logoutAction} className="mt-auto">
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"><LogOut className="size-4" strokeWidth={1.75} /> Terminar sessão</button>
+      </form>
     </aside>
   );
 }

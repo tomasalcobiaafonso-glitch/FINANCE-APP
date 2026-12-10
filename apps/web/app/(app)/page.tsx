@@ -19,12 +19,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-ink-2">Dezembro 2026</p>
+          <p className="text-sm text-ink-2">{new Date().toLocaleDateString("pt-PT", { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase())}</p>
           <h1 className="text-2xl font-semibold tracking-tight">Olá, {d.me.me.name} 👋</h1>
         </div>
         <div className="flex items-center gap-3">
           <Suspense><ViewSwitcher partnerName={d.me.partner?.name ?? "Parceiro"} /></Suspense>
-          <Button><Camera className="size-4" /> Novo movimento</Button>
+          <Link href="/movimentos/novo"><Button><Camera className="size-4" /> Novo movimento</Button></Link>
         </div>
       </header>
 
@@ -58,13 +58,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="space-y-4">
           <Card>
             <div className="flex items-center gap-2"><Scale className="size-4 text-brand" /><CardTitle>Acertos pendentes</CardTitle></div>
-            <p className="mt-2 text-lg font-semibold">{d.settlement.message[0]}</p>
+            <p className="mt-2 text-lg font-semibold" data-testid="settlement">{d.settlement.message[0]}</p>
             <p className="text-xs text-ink-3">{d.settlement.sharedCount} despesas partilhadas</p>
             <Link href="/acertos" className="mt-3 inline-block text-sm font-medium text-brand">Ver detalhe →</Link>
           </Card>
           <Card>
             <CardTitle>Alertas</CardTitle>
             <ul className="mt-2 space-y-2">
+              {d.daily.alerts.length === 0 && <li className="text-sm text-ink-3">Sem alertas.</li>}
               {d.daily.alerts.map((a: any) => (
                 <li key={a.id} className="flex gap-2 text-sm">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-label="Aviso" />
@@ -78,7 +79,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <section className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <h2 className="mb-4 font-medium">Orçamento de dezembro</h2>
+          <h2 className="mb-4 font-medium">{(d as any).budgetName ?? "Orçamento do mês"}</h2>
+          {d.budget.length === 0 && <p className="text-sm text-ink-3">Sem orçamento conjunto para este mês. <Link href="/orcamentos" className="text-brand">Criar</Link></p>}
           <ul className="space-y-4">
             {d.budget.map((b) => (
               <li key={b.category}>
@@ -110,7 +112,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h2 className="mb-4 font-medium">Indicadores</h2>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-5 text-sm">
             <Kpi label="Poupança 12m" value={fmtPct(d.kpis.savingsRate12m)} />
-            <Kpi label="Fundo emergência" value={`${d.kpis.emergencyFundMonths.toLocaleString("pt-PT")} meses`} />
+            <Kpi label="Fundo emergência" value={d.kpis.emergencyFundMonths == null ? "—" : `${d.kpis.emergencyFundMonths.toLocaleString("pt-PT")} meses`} />
             <Kpi label="Gasto médio/mês" value={fmtEUR(d.kpis.avgMonthlyExpenses, true)} />
             <Kpi label="Progresso FIRE" value={fmtPct(d.kpis.fire.pct)} />
           </dl>

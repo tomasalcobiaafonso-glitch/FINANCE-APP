@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const config: NextConfig = {
   transpilePackages: ["@fc/domain"],
   poweredByHeader: false,
+  // Imagem Docker mínima (infra/Dockerfile.web); a raiz do monorepo é incluída no tracing
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../.."),
   async headers() {
     return [{
       source: "/(.*)",
