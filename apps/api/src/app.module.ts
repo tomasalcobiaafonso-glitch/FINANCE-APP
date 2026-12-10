@@ -24,10 +24,6 @@ import { NetWorthController } from "./networth/networth.controller";
 import { InvestmentsController } from "./investments/investments.controller";
 import { DocumentsController } from "./documents/documents.controller";
 import { DocumentsService } from "./documents/documents.service";
-import { OcrService } from "./documents/ocr.service";
-import { CopilotController } from "./copilot/copilot.controller";
-import { CopilotService } from "./copilot/copilot.service";
-import { CopilotTools } from "./copilot/copilot.tools";
 import { ExportsController } from "./exports/exports.controller";
 import { CatalogController } from "./catalog/catalog.controller";
 import { MailerService } from "./mail/mailer.service";
@@ -40,11 +36,11 @@ import { BudgetAlertsService } from "./budgets/budget-alerts.service";
   controllers: [
     HealthController,
     AuthController, TransactionsController, SettlementsController, BudgetsController, GoalsController,
-    DashboardsController, NetWorthController, InvestmentsController, DocumentsController, CopilotController, ExportsController, CatalogController, NotificationsController,
+    DashboardsController, NetWorthController, InvestmentsController, DocumentsController, ExportsController, CatalogController, NotificationsController,
   ],
   providers: [
     PrismaService, AuthService, MailerService, NotificationsService, BudgetAlertsService, PolicyService, CryptoService, TransactionsService, SettlementsService, BudgetsService,
-    DashboardsService, NetWorthService, DocumentsService, OcrService, CopilotService, CopilotTools,
+    DashboardsService, NetWorthService, DocumentsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

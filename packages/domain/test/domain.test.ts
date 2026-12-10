@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   allocate, toCents, formatEUR, computeSettlement, describeDebts, budgetStatus, newlyCrossed, goalProgress,
   savingsRate, fireProgress, emergencyFundMonths, monthWithHighestSavings, xirr, cagr, maxDrawdown, assetAllocation,
-  can, canConfigure, ownersForView, parseReceiptText, suggestCategory, fromAzureReceipt, needsVisionFallback,
+  can, canConfigure, ownersForView,
 } from "../src";
 
 const nbsp = (s: string) => s.replace(/ | /g, " ");
@@ -124,49 +124,13 @@ describe("permissões", () => {
   });
 });
 
-describe("OCR", () => {
-  const talao = `CONTINENTE MODELO
-Modelo Continente Hipermercados S.A.
-NIF: 502011475
-Fatura Simplificada FS 0123/45678
-ATCUD: JFQ7H2K9-45678
-08/12/2026 18:42
-LEITE MIMOSA 1L      0,89
-...
-IVA 6%               3,05
-TOTAL A PAGAR EUR   53,82`;
 
-  it("extrai os campos do exemplo Continente", () => {
-    const d = parseReceiptText(talao);
-    expect(d).toMatchObject({
-      merchant: "CONTINENTE MODELO",
-      merchantNif: "502011475",
-      date: "2026-12-08",
-      time: "18:42",
-      total: 53.82,
-      vat: 3.05,
-      atcud: "JFQ7H2K9-45678",
-      suggestedCategory: "supermercado",
-      confidence: 1,
-    });
-    expect(needsVisionFallback(d)).toBe(false);
-  });
-  it("categorias por comerciante e aprendizagem pelo histórico", () => {
-    expect(suggestCategory("WORTEN - EQUIPAMENTOS PARA O LAR S.A.")).toBe("tecnologia");
-    expect(suggestCategory("Pingo Doce")).toBe("supermercado");
+describe("comerciantes", () => {
+  it("normaliza e sugere categoria (dicionário + histórico do casal)", async () => {
+    const { normalizeMerchant, suggestCategory } = await import("../src");
+    expect(normalizeMerchant("Pingo Doce, S.A.")).toBe("pingo_doce");
+    expect(suggestCategory("Continente Bom Dia")).toBe("supermercado");
     expect(suggestCategory("Tasca do Zé", { tasca_do_ze: "restaurantes" })).toBe("restaurantes");
-    expect(suggestCategory("Loja Desconhecida")).toBeNull();
-  });
-  it("mapeia output do Azure Document Intelligence", () => {
-    const d = fromAzureReceipt({
-      fields: {
-        MerchantName: { valueString: "Galp", confidence: 0.98 },
-        TransactionDate: { valueDate: "2026-12-01", confidence: 0.95 },
-        TransactionTime: { valueTime: "09:15:00" },
-        Total: { valueCurrency: { amount: 61.2, currencyCode: "EUR" }, confidence: 0.4 },
-      },
-    });
-    expect(d).toMatchObject({ merchant: "Galp", total: 61.2, time: "09:15", suggestedCategory: "combustivel" });
-    expect(needsVisionFallback(d)).toBe(true); // confiança média 0.78 → pede GPT Vision
+    expect(suggestCategory("Loja desconhecida")).toBeNull();
   });
 });

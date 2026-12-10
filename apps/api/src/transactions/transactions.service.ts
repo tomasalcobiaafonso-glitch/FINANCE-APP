@@ -32,7 +32,9 @@ export class TransactionsService {
       merchant: q.merchant ? { normalizedName: { contains: normalizeMerchant(q.merchant) } } : undefined,
       documents: q.hasDocument === undefined ? undefined : q.hasDocument ? { some: {} } : { none: {} },
       OR: q.q
-        ? [{ description: { contains: q.q, mode: "insensitive" } }, { notes: { contains: q.q, mode: "insensitive" } }, { merchant: { name: { contains: q.q, mode: "insensitive" } } }]
+        ? [{ description: { contains: q.q, mode: "insensitive" } }, { notes: { contains: q.q, mode: "insensitive" } }, { merchant: { name: { contains: q.q, mode: "insensitive" } } },
+            // "12,50" ou "12.5" também encontra pelo valor
+            ...(/^\d+([.,]\d{1,2})?$/.test(q.q.trim()) ? [{ amount: Number(q.q.trim().replace(",", ".")) }] : [])]
         : undefined,
     };
     const items = await this.prisma.scoped(actor.householdId, (tx) =>

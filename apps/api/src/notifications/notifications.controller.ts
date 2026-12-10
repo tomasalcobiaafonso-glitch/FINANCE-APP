@@ -1,10 +1,14 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import type { Actor } from "@fc/domain";
 import { CurrentActor } from "../auth/decorators";
 import { NotificationsService } from "./notifications.service";
 
-const TokenDto = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/, "Token Expo inválido"), platform: z.enum(["ios", "android"]) });
+// Subscrição Web Push tal como o browser a devolve (PushSubscription.toJSON()). Só endpoints HTTPS.
+const SubscriptionDto = z.object({
+  endpoint: z.string().url().startsWith("https://", "Endpoint de push inválido").max(1000),
+  keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
+});
 
 @Controller()
 export class NotificationsController {
@@ -25,14 +29,23 @@ export class NotificationsController {
     return this.svc.markRead(a.userId);
   }
 
-  @Post("devices/push-token")
-  register(@CurrentActor() a: Actor, @Body() body: unknown) {
-    const dto = TokenDto.parse(body);
-    return this.svc.registerToken(a.userId, dto.token, dto.platform);
+  @Get("push/key")
+  key() {
+    return this.svc.publicKey();
   }
 
-  @Delete("devices/push-token")
-  remove(@CurrentActor() a: Actor, @Body() body: unknown) {
-    return this.svc.removeToken(a.userId, z.object({ token: z.string() }).parse(body).token);
+  @Post("push/subscriptions")
+  subscribe(@CurrentActor() a: Actor, @Body() body: unknown, @Headers("user-agent") ua?: string) {
+    return this.svc.subscribe(a.userId, SubscriptionDto.parse(body), ua);
+  }
+
+  @Delete("push/subscriptions")
+  unsubscribe(@CurrentActor() a: Actor, @Body() body: unknown) {
+    return this.svc.unsubscribe(a.userId, z.object({ endpoint: z.string() }).parse(body).endpoint);
+  }
+
+  @Post("push/test")
+  test(@CurrentActor() a: Actor) {
+    return this.svc.test(a.userId);
   }
 }

@@ -5,7 +5,6 @@ import { decode } from "next-auth/jwt";
 import { ApiTokens, authSecret, sessionCookieName } from "./session-cookie";
 
 const API = process.env.API_URL ?? "http://localhost:4000/api/v1";
-export const isDemo = () => process.env.DEMO === "1";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public issues?: { path: string; message: string }[]) {
@@ -41,6 +40,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const body = text ? JSON.parse(text) : null;
   if (!res.ok) throw new ApiError(res.status, body?.message ?? body?.error ?? `Erro ${res.status}`, body?.issues);
   return body as T;
+}
+
+/** Resposta crua (ficheiros): o chamador faz stream do corpo. */
+export async function apiRaw(path: string): Promise<Response> {
+  const tokens = await apiTokens();
+  if (!tokens) redirect("/login");
+  const res = await fetch(`${API}${path}`, { cache: "no-store", headers: { authorization: `Bearer ${tokens.accessToken}` } });
+  if (res.status === 401) redirect("/login");
+  return res;
 }
 
 /** Chamadas públicas (registo, recuperação, convites). */

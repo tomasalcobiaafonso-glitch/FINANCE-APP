@@ -6,4 +6,4 @@ export * from "./goals";
 export * from "./kpis";
 export * from "./investments";
 export * from "./permissions";
-export * from "./ocr";
+export * from "./merchants";

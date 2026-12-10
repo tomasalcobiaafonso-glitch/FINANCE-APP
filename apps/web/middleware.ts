@@ -12,7 +12,7 @@ const RENEW_BEFORE_MS = 60_000;
  *    e reescreve o cookie do pedido para que as páginas renderizadas já usem o token novo.
  */
 export async function middleware(req: NextRequest) {
-  if (process.env.DEMO === "1" || PUBLIC.some((r) => r.test(req.nextUrl.pathname))) return NextResponse.next();
+  if (PUBLIC.some((r) => r.test(req.nextUrl.pathname))) return NextResponse.next();
   const https = req.nextUrl.protocol === "https:";
   const name = sessionCookieName(https);
   const raw = req.cookies.get(name)?.value;
@@ -44,4 +44,4 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|offline.html|manifest.webmanifest|icons/).*)"] };

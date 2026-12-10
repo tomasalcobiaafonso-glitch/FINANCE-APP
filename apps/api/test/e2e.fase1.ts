@@ -1,6 +1,6 @@
 /**
- * E2E da Fase 1: onboarding, sessões, recuperação de password, MFA, CRUD, alertas de orçamento, OCR + arquivo.
- * Requer: API (API_URL), Azurite, fakes do Document Intelligence/OpenAI e MAIL_OUTBOX_DIR partilhado com a API.
+ * E2E da Fase 1: onboarding, sessões, recuperação de password, MFA, CRUD, alertas de orçamento, faturas + arquivo.
+ * Requer: API (API_URL) e MAIL_OUTBOX_DIR partilhado com a API.
  *   tsx test/e2e.fase1.ts
  */
 import { readdirSync, readFileSync, rmSync, mkdirSync } from "node:fs";
@@ -43,10 +43,11 @@ function lastMailToken(to: string, path: "recuperar" | "convite") {
 /** Código TOTP para o passo seguinte (o servidor aceita ±1 passo). */
 const totp = (secret: string, stepOffset = 0) => authenticator.clone({ epoch: Date.now() + stepOffset * 30_000 }).generate(secret);
 
-const upload = (token: string, file: string, type = "image/jpeg") => {
+const upload = (token: string, file: string, type = "image/jpeg", meta: Record<string, string> = {}) => {
   const fd = new FormData();
   fd.append("file", new Blob([readFileSync(join(FIX, file))], { type }), file);
-  return call(token, "POST", "/documents/scan", fd);
+  for (const [k, v] of Object.entries(meta)) fd.append(k, v);
+  return call(token, "POST", "/documents", fd);
 };
 
 async function main() {
@@ -165,8 +166,11 @@ async function main() {
   const now = new Date();
   const budget = await call(anaWeb, "POST", "/budgets", { name: "Mês corrente", period: "MONTHLY", year: now.getFullYear(), month: now.getMonth() + 1, lines: [{ categoryId: sub("supermercado").id, planned: 100 }] });
   check("criar orçamento", budget.status === 201, budget);
-  check("registar push token Expo", (await call(ruiMobile, "POST", "/devices/push-token", { token: "ExponentPushToken[abc123]", platform: "ios" })).status === 201);
-  check("push token inválido → 422", (await call(ruiMobile, "POST", "/devices/push-token", { token: "lixo", platform: "ios" })).status === 422);
+  const pushSub = { endpoint: "https://fcm.googleapis.com/fcm/send/teste-e2e", keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } };
+  check("subscrever notificações (Web Push)", (await call(ruiMobile, "POST", "/push/subscriptions", pushSub)).status === 201);
+  check("subscrição repetida é idempotente", (await call(ruiMobile, "POST", "/push/subscriptions", pushSub)).status === 201);
+  check("subscrição com endpoint não-HTTPS → 422", (await call(ruiMobile, "POST", "/push/subscriptions", { ...pushSub, endpoint: "http://exemplo/x" })).status === 422);
+  check("chave pública VAPID disponível", "publicKey" in (await call(ruiMobile, "GET", "/push/key")).body);
   await call(ruiMobile, "POST", "/transactions", { type: "EXPENSE", amount: 85, date: today, categoryId: sub("supermercado").id });
   await sleep(700);
   let nAna = (await call(anaWeb, "GET", "/notifications?unread=true")).body;
@@ -187,29 +191,37 @@ async function main() {
   check("copiar orçamento para o mês seguinte", copy.status === 201 && copy.body.lines.length === 1, copy);
   check("copiar outra vez → 409", (await call(anaWeb, "POST", `/budgets/${budget.body.id}/copy`, {})).status === 409);
 
-  // ============ OCR + arquivo
-  const scan = await upload(ruiMobile, "talao.jpg");
-  check("fotografar fatura: OCR Azure → rascunho", scan.status === 201 && scan.body.draft?.amount === 53.82 && scan.body.draft?.merchantName === "Continente" && scan.body.draft?.categoryName === "Supermercado", scan.body);
-  check("campos fiscais PT (ATCUD, NIF) extraídos do texto", scan.body.document?.atcud === "JFQ7H2K9-45678" && scan.body.document?.merchantNif === "502011475", scan.body.document);
-  const fromDraft = await call(ruiMobile, "POST", "/transactions", { ...scan.body.draft, categoryName: undefined, amount: 53.82 });
-  check("criar movimento a partir do rascunho, com fatura anexada", fromDraft.status === 201 && fromDraft.body.documents.length === 1 && fromDraft.body.source === "OCR", fromDraft);
-  check("mesma fotografia outra vez → duplicado", (await upload(ruiMobile, "talao.jpg")).body.duplicate === true);
-  const low = await upload(ruiMobile, "talao-lowconf.jpg");
-  check("baixa confiança → segunda opinião GPT Vision", low.body.document?.ocrProvider === "azure-docintel+gpt-vision" && low.body.draft?.amount === 53.82, low.body.document);
+  // ============ faturas (cópia digital, sem leitura automática) + arquivo
+  const doc = await upload(ruiMobile, "talao.jpg", "image/jpeg", { merchantName: "Continente", totalAmount: "53,82", docDate: today, note: "compras do mês" });
+  check("guardar fotografia da fatura (com dados para pesquisa)", doc.status === 201 && doc.body.document?.ocrStatus === "SKIPPED" && Number(doc.body.document.totalAmount) === 53.82, doc.body);
+  const withDoc = await call(ruiMobile, "POST", "/transactions", { type: "EXPENSE", amount: 53.82, date: today, categoryId: sub("supermercado").id, merchantName: "Continente", documentIds: [doc.body.document.id] });
+  check("criar movimento com a fatura anexada", withDoc.status === 201 && withDoc.body.documents.length === 1, withDoc);
+  check("mesma fotografia outra vez → duplicado (não guarda 2×)", (await upload(ruiMobile, "talao.jpg")).body.duplicate === true);
   check("formato não suportado → 415", (await upload(ruiMobile, "talao.jpg", "text/plain")).status === 415);
+  check("sem ficheiro → 400", (await call(ruiMobile, "POST", "/documents", new FormData())).status === 400);
+  const pdf = await upload(ruiMobile, "fatura-luz.pdf", "application/pdf", { merchantName: "EDP", type: "INVOICE" });
+  check("PDF de fatura (luz) guardado", pdf.status === 201 && pdf.body.document.type === "INVOICE", pdf.body);
   const search = (await call(anaWeb, "GET", "/documents?text=continente")).body;
-  check("pesquisa no arquivo por comerciante", search.length >= 2 && search.some((d: any) => d.transactions.length === 1), search.length);
+  check("pesquisa no arquivo por comerciante", search.length === 1 && search[0].transactions.length === 1, search.length);
+  check("pesquisa no arquivo pela nota", (await call(anaWeb, "GET", "/documents?text=compras")).body.length === 1);
   const byAmount = (await call(anaWeb, "GET", "/documents?minAmount=50&maxAmount=60")).body;
-  check("pesquisa no arquivo por valor", byAmount.length >= 2);
-  const sas = (await call(anaWeb, "GET", `/documents/${scan.body.document.id}/url`)).body;
-  const blob = await fetch(sas.url);
+  check("pesquisa no arquivo por valor", byAmount.length === 1);
+  const fileUrl = `${API}/documents/${doc.body.document.id}/file`;
+  const blob = await fetch(fileUrl, { headers: { authorization: `Bearer ${anaWeb}` } });
   const bytes = Buffer.from(await blob.arrayBuffer());
-  check("URL temporária (SAS) devolve a fotografia original", blob.ok && bytes.equals(readFileSync(join(FIX, "talao.jpg"))), sas);
-  check("blob não é acessível sem SAS", (await fetch(sas.url.split("?")[0])).status >= 400);
-  const outra = (await call(anaWeb, "POST", "/transactions", { type: "EXPENSE", amount: 53.82, date: today, categoryId: sub("supermercado").id })).body;
-  check("parceiro (mobile) não anexa a movimento alheio → 403", (await call(ruiMobile, "POST", `/transactions/${outra.id}/documents`, { documentIds: [low.body.document.id] })).status === 403);
-  const att = await call(anaWeb, "POST", `/transactions/${outra.id}/documents`, { documentIds: [low.body.document.id] });
+  check("descarregar devolve a fotografia original", blob.ok && blob.headers.get("content-type") === "image/jpeg" && bytes.equals(readFileSync(join(FIX, "talao.jpg"))));
+  check("ficheiro não é acessível sem sessão → 401", (await fetch(fileUrl)).status === 401);
+  const outra = (await call(anaWeb, "POST", "/transactions", { type: "EXPENSE", amount: 20, date: today, categoryId: sub("supermercado").id })).body;
+  check("parceiro não anexa a movimento alheio → 403", (await call(ruiMobile, "POST", `/transactions/${outra.id}/documents`, { documentIds: [pdf.body.document.id] })).status === 403);
+  const att = await call(anaWeb, "POST", `/transactions/${outra.id}/documents`, { documentIds: [pdf.body.document.id] });
   check("anexar documento a movimento existente", att.status === 201 && att.body.documents.length === 1, att);
+  check("pesquisar movimentos pelo valor (“53,82”)", (await call(anaWeb, "GET", "/transactions?q=53,82")).body.items.length === 1);
+  check("apagar fatura de outra pessoa → 403", (await call(anaWeb, "DELETE", `/documents/${pdf.body.document.id}`)).status === 403);
+  check("apagar a própria fatura", (await call(ruiMobile, "DELETE", `/documents/${pdf.body.document.id}`)).status === 200);
+  check("fatura apagada deixa de existir (404) e sai do movimento",
+    (await fetch(`${API}/documents/${pdf.body.document.id}/file`, { headers: { authorization: `Bearer ${anaWeb}` } })).status === 404 &&
+    (await call(anaWeb, "GET", `/transactions/${outra.id}`)).body.documents?.length === 0);
+  check("voltar a guardar o mesmo PDF depois de apagado", (await upload(ruiMobile, "fatura-luz.pdf", "application/pdf", { type: "INVOICE" })).body.duplicate === false);
 
   console.log(failures ? `\n${failures} verificação(ões) falharam` : "\nTodas as verificações passaram");
   process.exit(failures ? 1 : 0);

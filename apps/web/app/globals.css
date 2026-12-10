@@ -41,3 +41,14 @@
 
 body { background: var(--color-bg); color: var(--color-ink); font-feature-settings: "tnum" 1, "cv11" 1; }
 .tabular { font-variant-numeric: tabular-nums; }
+
+@keyframes slide-up { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop { 0% { transform: scale(1) } 40% { transform: scale(1.08) } 100% { transform: scale(1) } }
+@keyframes confetti { 0% { transform: translateY(0) rotate(0); opacity: 1 } 100% { transform: translateY(-120px) rotate(540deg); opacity: 0 } }
+.animate-pop { animation: pop .35s ease-out }
+
+/* App instalada: sem realce azul ao tocar, sem "puxar para atualizar" do browser a interferir com as folhas */
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+button, a, [role="button"] { touch-action: manipulation; }
+@layer base { input, select, textarea { font-size: 16px; } } /* evita zoom automático ao focar no telemóvel (em "base" para as classes text-* prevalecerem) */

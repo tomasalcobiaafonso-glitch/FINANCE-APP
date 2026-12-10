@@ -118,6 +118,22 @@ export class CatalogController {
     });
   }
 
+  /** Comerciantes mais usados (registo rápido: autocompletar + categoria habitual). */
+  @Get("merchants")
+  async merchants(@CurrentActor() a: Actor) {
+    const rows = await this.prisma.scoped(a.householdId, (tx) =>
+      tx.merchant.findMany({
+        where: { householdId: a.householdId },
+        select: { name: true, defaultCategoryId: true, _count: { select: { transactions: true } }, updatedAt: true },
+        orderBy: { updatedAt: "desc" }, take: 200,
+      }),
+    );
+    return rows
+      .sort((x, y) => y._count.transactions - x._count.transactions || +y.updatedAt - +x.updatedAt)
+      .slice(0, 60)
+      .map((m) => ({ name: m.name, categoryId: m.defaultCategoryId, uses: m._count.transactions }));
+  }
+
   @Get("accounts")
   async accounts(@CurrentActor() a: Actor, @Query("view") view: "personal" | "partner" | "joint" = "joint") {
     const owners = ownersForView(view, a.userId, await this.policy.partnerOf(a));

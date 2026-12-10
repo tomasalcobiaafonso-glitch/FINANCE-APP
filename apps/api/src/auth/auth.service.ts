@@ -205,6 +205,9 @@ export class AuthService {
   async register(dto: { name: string; email: string; password: string; householdName?: string; clientId: string }, info: ClientInfo = {}) {
     const platform = CLIENTS[dto.clientId];
     if (!platform) throw new UnauthorizedException("Cliente desconhecido");
+    // App privada: só a primeira pessoa se regista; a segunda entra por convite (ALLOW_REGISTRATION=1 reabre, p.ex. nos testes)
+    if (process.env.ALLOW_REGISTRATION !== "1" && (await this.prisma.user.count()) > 0)
+      throw new ForbiddenException("O registo está fechado. Peça um convite a quem já usa a app.");
     const email = dto.email.toLowerCase();
     if (await this.prisma.user.findUnique({ where: { email } })) throw new ConflictException("Já existe uma conta com este email");
     const passwordHash = await argon2.hash(dto.password);

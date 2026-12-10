@@ -10,30 +10,25 @@ export interface Mail {
 }
 
 /**
- * Produção: Azure Communication Services Email (REST, região UE).
- * Desenvolvimento/testes: escreve cada email em MAIL_OUTBOX_DIR/<timestamp>.json.
+ * Com SMTP configurado (ex.: Gmail com "palavra-passe de app"), envia o email.
+ * Sem SMTP: escreve cada email em MAIL_OUTBOX_DIR/<timestamp>.json e o link fica também no log da API
+ * — numa instalação caseira chega para recuperar a password.
  */
 @Injectable()
 export class MailerService {
   private log = new Logger(MailerService.name);
 
   async send(mail: Mail) {
-    const conn = process.env.ACS_CONNECTION_STRING;
-    if (!conn) return this.toOutbox(mail);
-    const { EmailClient } = await import("@azure/communication-email");
-    const client = new EmailClient(conn);
-    const poller = await client.beginSend({
-      senderAddress: process.env.MAIL_FROM ?? "DoNotReply@financas-casal.pt",
-      recipients: { to: [{ address: mail.to }] },
-      content: { subject: mail.subject, plainText: mail.text, html: mail.html },
-    });
-    await poller.pollUntilDone();
+    const url = process.env.SMTP_URL; // smtps://utilizador:palavra-passe@smtp.gmail.com:465
+    if (!url) return this.toOutbox(mail);
+    const nodemailer = await import("nodemailer");
+    await nodemailer.createTransport(url).sendMail({ from: process.env.MAIL_FROM ?? new URL(url).username, to: mail.to, subject: mail.subject, text: mail.text, html: mail.html });
   }
 
   private toOutbox(mail: Mail) {
     const dir = process.env.MAIL_OUTBOX_DIR ?? join(process.cwd(), ".outbox");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${Date.now()}-${Math.random().toString(36).slice(2, 7)}.json`), JSON.stringify(mail, null, 2));
-    this.log.log(`Email (outbox) → ${mail.to}: ${mail.subject}`);
+    this.log.log(`Email (sem SMTP) → ${mail.to}: ${mail.subject}\n${mail.text}`);
   }
 }

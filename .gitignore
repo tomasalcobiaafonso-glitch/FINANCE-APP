@@ -1,7 +1,6 @@
 node_modules
 dist
 .next
-.expo
 .env
 .env.*
 !.env.example
@@ -9,4 +8,6 @@ coverage
 *.log
 *.tsbuildinfo
 next-env.d.ts
-google-play-service-account.json
+backups/
+data/
+.outbox/

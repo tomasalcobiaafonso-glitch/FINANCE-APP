@@ -292,8 +292,11 @@ model HouseholdInvite {
 model PushToken {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @db.Uuid
-  token      String   @unique // ExponentPushToken[...]
-  platform   String // ios | android
+  token      String   @unique // endpoint da subscrição Web Push (browser/PWA)
+  p256dh     String? // chave pública do cliente (Web Push)
+  auth       String? // segredo de autenticação do cliente (Web Push)
+  platform   String // web
+  userAgent  String?
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
 

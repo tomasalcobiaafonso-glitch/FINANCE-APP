@@ -7,6 +7,8 @@ const config: NextConfig = {
   // Imagem Docker mínima (infra/Dockerfile.web); a raiz do monorepo é incluída no tracing
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../.."),
+  // Fotografias de faturas passam pelas server actions (já reduzidas no telemóvel, mas PDFs podem ser maiores)
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
   async headers() {
     return [{
       source: "/(.*)",
@@ -16,6 +18,10 @@ const config: NextConfig = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       ],
+    }, {
+      // O service worker tem de ser sempre o mais recente
+      source: "/sw.js",
+      headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }],
     }];
   },
 };

@@ -28,7 +28,7 @@ export class BudgetsController {
 
   @Get()
   list(@CurrentActor() actor: Actor) {
-    return this.prisma.scoped(actor.householdId, (tx) => tx.budget.findMany({ where: { householdId: actor.householdId }, orderBy: [{ year: "desc" }, { month: "desc" }] }));
+    return this.prisma.scoped(actor.householdId, (tx) => tx.budget.findMany({ where: { householdId: actor.householdId }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { lines: true } }));
   }
 
   @Get(":id/status")

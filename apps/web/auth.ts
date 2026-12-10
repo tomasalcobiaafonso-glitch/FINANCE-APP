@@ -25,7 +25,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       credentials: { email: {}, password: {}, code: {} },
       async authorize(c) {
-        if (process.env.DEMO === "1") return { id: "demo", name: "Tomás", email: String(c.email), tokens: { accessToken: "demo", refreshToken: "demo", accessExpires: Date.now() + 864e5 } } as any;
         const r = await post("/auth/login", { email: c.email, password: c.password, clientId: "web", deviceName: "Browser" });
         if (r.status === 429) throw new RateLimited();
         if (!r.ok) throw new InvalidCredentials();

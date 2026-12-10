@@ -1,7 +1,7 @@
 name: CI
 
 on:
-  push: { branches: [main], tags: ["v*"] }
+  push: { branches: [main] }
   pull_request:
 
 concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
@@ -20,9 +20,11 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://fc:fc@localhost:5432/financas
-      ADMIN_DATABASE_URL: postgresql://fc:fc@localhost:5432/financas
+      SETUP_DATABASE_URL: postgresql://fc:fc@localhost:5432/financas
       APP_DATABASE_URL: postgresql://fc_app:fc_app@localhost:5432/financas
       MAIL_OUTBOX_DIR: ${{ github.workspace }}/.outbox
+      DOCUMENTS_DIR: ${{ github.workspace }}/.documentos
+      API_LOG: /tmp/api.log
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,99 +35,47 @@ jobs:
 
       - name: Domínio — testes unitários
         run: pnpm --filter @fc/domain test
-      - name: Typecheck (domínio, API, Web, Mobile)
+      - name: Typecheck (domínio, API, Web)
         run: pnpm -r --filter "./packages/*" --filter "./apps/*" typecheck
 
       - name: Migrações + seed + role da aplicação (sem BYPASSRLS)
         run: |
           pnpm --filter @fc/db exec prisma migrate deploy
           pnpm --filter @fc/db seed
-          psql "$ADMIN_DATABASE_URL" -f infra/db-app-role.sql
+          psql "$SETUP_DATABASE_URL" -f infra/db-app-role.sql
 
-      - name: Arrancar Azurite, fakes (Azure Document Intelligence, OpenAI) e API
+      - name: API — build e arranque
         run: |
-          (npx azurite-blob --silent --location /tmp/azurite --blobPort 10000 --skipApiVersionCheck --disableTelemetry > /tmp/azurite.log 2>&1 &)
+          mkdir -p "$MAIL_OUTBOX_DIR"
           pnpm --filter @fc/api build
-          (cd apps/api && npx tsx test/fakes/azure-docintel.ts 4300 > /tmp/docintel.log 2>&1 &)
-          (cd apps/api && npx tsx test/fakes/openai-vision.ts 4301 > /tmp/openai.log 2>&1 &)
-          npx wait-on -t 60000 tcp:4300 tcp:4301 tcp:10000
-          scripts/ci-start-api.sh
+          scripts/start-api-test.sh
 
-      - name: E2E API — smoke (RLS, permissões, acertos, orçamentos)
-        run: API_URL=http://localhost:4000/api/v1 SETUP_DATABASE_URL=$ADMIN_DATABASE_URL pnpm --filter @fc/api e2e:smoke
-      - name: E2E API — fase 1 (auth, MFA, refresh, OCR, arquivo, alertas)
-        run: API_URL=http://localhost:4000/api/v1 SETUP_DATABASE_URL=$ADMIN_DATABASE_URL pnpm --filter @fc/api e2e:fase1
-      - name: Mobile — testes do cliente (renovação única, revogação)
-        run: MOBILE_IT_API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/mobile test
+      - name: E2E API — smoke (RLS, permissões, orçamentos)
+        run: API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/api e2e:smoke
+      - name: E2E API — fase 1 (auth, 2FA, refresh, faturas, alertas, push)
+        run: API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/api e2e:fase1
 
-      - name: Web — build + E2E com Playwright (registo, 2FA, convite, recuperação, renovação de token)
+      - name: App (PWA) — build + E2E Playwright num telemóvel emulado
         run: |
-          ACCESS_TOKEN_TTL=5s scripts/ci-start-api.sh   # tokens de 5s: a Web só passa se o middleware renovar
+          ACCESS_TOKEN_TTL=5s scripts/start-api-test.sh   # tokens de 5s: a app só passa se o middleware renovar
           pnpm --filter @fc/web exec playwright install --with-deps chromium
-          AUTH_SECRET=ci-web-secret API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/web build
+          pnpm --filter @fc/web build
           cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
-          (cd apps/web/.next/standalone && AUTH_SECRET=ci-web-secret API_URL=http://localhost:4000/api/v1 PORT=3000 HOSTNAME=127.0.0.1 nohup node apps/web/server.js > /tmp/web.log 2>&1 &)
+          cp -r apps/web/public apps/web/.next/standalone/apps/web/public
+          (cd apps/web/.next/standalone && AUTH_SECRET=ci-web-secret AUTH_TRUST_HOST=true API_URL=http://localhost:4000/api/v1 PORT=3000 HOSTNAME=127.0.0.1 nohup node apps/web/server.js > /tmp/web.log 2>&1 &)
           npx wait-on -t 60000 http://localhost:3000/login
           WEB_URL=http://localhost:3000 pnpm --filter @fc/web e2e
 
-      - name: Mobile — bundle iOS/Android (Metro)
-        run: cd apps/mobile && npx expo export --platform ios --platform android --output-dir /tmp/expo-dist
-
       - name: Logs em caso de falha
         if: failure()
-        run: tail -n 200 /tmp/api.log /tmp/web.log /tmp/docintel.log || true
+        run: tail -n 200 /tmp/api.log /tmp/web.log || true
 
-  infra:
+  docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validar Bicep
+      - name: Construir as imagens da instalação em casa
         run: |
-          az bicep install
-          az bicep build -f infra/main.bicep --stdout > /dev/null
-          PG_ADMIN_PASSWORD=x az bicep build-params -f infra/params/staging.bicepparam --stdout > /dev/null
-          PG_ADMIN_PASSWORD=x az bicep build-params -f infra/params/prod.bicepparam --stdout > /dev/null
-
-  # main → staging automático; tag v* → produção (com aprovação manual no ambiente GitHub "production")
-  deploy:
-    if: github.event_name == 'push'
-    needs: [test, infra]
-    runs-on: ubuntu-latest
-    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
-    permissions: { id-token: write, contents: read }
-    env:
-      ENV_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || 'staging' }}
-      RG: ${{ vars.RESOURCE_GROUP }}
-      ACR: ${{ vars.ACR_LOGIN_SERVER }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Build & push imagens (API + Web)
-        run: |
-          az acr login -n "${ACR%%.*}"
-          docker build -f infra/Dockerfile.api -t $ACR/api:${{ github.sha }} .
-          docker build -f infra/Dockerfile.web -t $ACR/web:${{ github.sha }} .
-          docker push $ACR/api:${{ github.sha }}
-          docker push $ACR/web:${{ github.sha }}
-      - name: Migrações ANTES da nova revisão (job isolado, credencial de admin; migrações são aditivas/compatíveis)
-        run: |
-          az containerapp job update -n migrate -g $RG --image $ACR/api:${{ github.sha }}
-          EXEC=$(az containerapp job start -n migrate -g $RG --query name -o tsv)
-          for i in $(seq 1 60); do
-            S=$(az containerapp job execution show -n migrate -g $RG --job-execution-name $EXEC --query properties.status -o tsv)
-            [ "$S" = "Succeeded" ] && exit 0; [ "$S" = "Failed" ] && exit 1; sleep 10
-          done; exit 1
-      - name: Infraestrutura + nova revisão da API/Web (Bicep, idempotente)
-        env:
-          PG_ADMIN_PASSWORD: ${{ secrets.PG_ADMIN_PASSWORD }}
-          API_IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/api:${{ github.sha }}
-          WEB_IMAGE: ${{ vars.ACR_LOGIN_SERVER }}/web:${{ github.sha }}
-        run: az deployment group create -g $RG -f infra/main.bicep -p infra/params/$ENV_NAME.bicepparam
-      - name: Smoke pós-deploy
-        run: |
-          API=$(az containerapp show -n api -g $RG --query properties.configuration.ingress.fqdn -o tsv)
-          curl -fsS https://$API/api/v1/health
+          printf 'APP_URL=https://ci.ts.net\nDB_ADMIN_PASSWORD=x\nDB_APP_PASSWORD=y\nAPI_AUTH_SECRET=z\nWEB_AUTH_SECRET=w\nFIELD_ENCRYPTION_KEY=v\n' > .env
+          docker compose config --quiet
+          docker compose build
