@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: fc, POSTGRES_PASSWORD: fc, POSTGRES_DB: financas }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://fc:fc@localhost:5432/financas
+      AUTH_SECRET: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @fc/db exec prisma generate
+      - name: Domínio — testes unitários
+        run: pnpm --filter @fc/domain test
+      - name: Typecheck (API, Web, Mobile)
+        run: |
+          pnpm --filter @fc/api typecheck
+          pnpm --filter @fc/web typecheck
+          pnpm --filter @fc/mobile typecheck
+      - name: Migrações + seed + role da aplicação (sem BYPASSRLS)
+        run: |
+          pnpm --filter @fc/db exec prisma migrate deploy
+          pnpm --filter @fc/db seed
+          psql "$DATABASE_URL" -f infra/db-app-role.sql
+      - name: E2E smoke (RLS ativo)
+        run: |
+          pnpm --filter @fc/api build
+          DATABASE_URL=postgresql://fc_app:fc_app@localhost:5432/financas PORT=4000 node --require tsx/cjs apps/api/dist/apps/api/src/main.js &
+          npx wait-on -t 30000 tcp:4000
+          API_URL=http://localhost:4000/api/v1 SETUP_DATABASE_URL=$DATABASE_URL pnpm --filter @fc/api exec tsx test/e2e.smoke.ts
+      - name: Build Web
+        run: DEMO=1 pnpm --filter @fc/web build
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Build & push imagens
+        run: |
+          az acr login -n ${{ vars.ACR_NAME }}
+          docker build -f infra/Dockerfile.api -t ${{ vars.ACR_NAME }}.azurecr.io/api:${{ github.sha }} .
+          docker push ${{ vars.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
+      - name: Migrações (job isolado)
+        run: az containerapp job start -n migrate -g ${{ vars.RG }} --image ${{ vars.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
+      - name: Deploy API (nova revisão, tráfego gradual)
+        run: az containerapp update -n api -g ${{ vars.RG }} --image ${{ vars.ACR_NAME }}.azurecr.io/api:${{ github.sha }}

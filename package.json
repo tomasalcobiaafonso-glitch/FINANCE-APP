@@ -1,0 +1,20 @@
+{
+  "name": "financas-casal",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @fc/db prisma generate",
+    "db:migrate": "pnpm --filter @fc/db prisma migrate dev",
+    "db:seed": "pnpm --filter @fc/db seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.0"
+  }
+}

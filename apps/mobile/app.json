@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Finanças Casal",
+    "slug": "financas-casal",
+    "scheme": "financascasal",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "pt.financascasal.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Usamos a câmara para fotografar faturas e recibos.",
+        "NSFaceIDUsageDescription": "Usamos o Face ID para proteger o acesso às suas finanças.",
+        "NSLocationWhenInUseUsageDescription": "Opcional: associar a localização a uma despesa."
+      }
+    },
+    "android": { "package": "pt.financascasal.app", "permissions": ["CAMERA", "USE_BIOMETRIC"] },
+    "plugins": ["expo-router", "expo-secure-store", "expo-local-authentication", ["expo-camera", { "cameraPermission": "Usamos a câmara para fotografar faturas." }]],
+    "experiments": { "typedRoutes": true }
+  }
+}
