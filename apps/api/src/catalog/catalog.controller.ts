@@ -38,10 +38,12 @@ export class CatalogController {
   constructor(private prisma: PrismaService, private policy: PolicyService, private crypto: CryptoService) {}
 
   @Get("me")
-  async me(@CurrentActor() a: Actor) {
-    const users = await this.prisma.user.findMany({ where: { householdId: a.householdId }, select: { id: true, name: true, avatarUrl: true } });
+  async me(@CurrentActor() a: Actor, @SessionMfa() sessionMfa: boolean) {
+    const users = await this.prisma.user.findMany({ where: { householdId: a.householdId }, select: { id: true, name: true, avatarUrl: true, email: true, mfaEnabled: true } });
     const household = await this.prisma.household.findUniqueOrThrow({ where: { id: a.householdId } });
-    return { me: users.find((u) => u.id === a.userId), partner: users.find((u) => u.id !== a.userId), household, platform: a.platform };
+    const me = users.find((u) => u.id === a.userId)!;
+    const p = users.find((u) => u.id !== a.userId);
+    return { me, partner: p && { id: p.id, name: p.name, avatarUrl: p.avatarUrl }, household, platform: a.platform, sessionMfa };
   }
 
   @WebOnly()

@@ -91,7 +91,7 @@ async function main() {
   const kpis = await call(tMobile, "GET", "/dashboards/kpis?view=joint");
   check("KPIs calculados", kpis.status === 200 && typeof kpis.body.netWorth === "number", kpis.body);
   const couple = await call(pMobile, "GET", "/dashboards/couple");
-  check("dashboard de casal", couple.status === 200 && couple.body.pendingSettlement.debts.length === 1);
+  check("dashboard de casal", couple.status === 200 && couple.body.pendingSettlement?.debts?.length === 1, couple);
   const goals = (await call(pMobile, "GET", "/goals")).body;
   check("objetivos com progresso", goals.find((g: any) => g.name === "Entrada para casa")?.progress.pct === 31.3, goals);
   const nw = await call(tMobile, "GET", "/net-worth?view=joint");
@@ -102,7 +102,7 @@ async function main() {
 
   await new Promise((r) => setTimeout(r, 300));
   const audits = await admin.auditLog.count({ where: { householdId: household.id } });
-  check("auditoria registada", audits >= 5, audits);
+  check("auditoria registada (2 despesas + edição + orçamento)", audits >= 4, audits);
   let immutable = false;
   try { await admin.auditLog.deleteMany({ where: { householdId: household.id } }); } catch { immutable = true; }
   check("auditoria é append-only", immutable);

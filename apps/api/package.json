@@ -5,9 +5,12 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/main.js",
+    "start": "node --require tsx/cjs dist/apps/api/src/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e:smoke": "tsx test/e2e.smoke.ts",
+    "e2e:fase1": "tsx test/e2e.fase1.ts",
+    "fakes": "tsx test/fakes/azure-docintel.ts 4300 & tsx test/fakes/openai-vision.ts 4301"
   },
   "dependencies": {
     "@azure-rest/ai-document-intelligence": "^1.0.0",

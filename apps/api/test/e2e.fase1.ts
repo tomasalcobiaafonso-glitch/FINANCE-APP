@@ -84,8 +84,12 @@ async function main() {
   check("refresh devolve novos tokens", r1.status === 201 && r1.body.refreshToken !== login1.refreshToken, r1);
   const sessions = (await call(r1.body.accessToken, "GET", "/auth/sessions")).body;
   check("sessões listadas com dispositivo", sessions.some((s: any) => s.deviceName === "iPhone da Ana"), sessions);
+  // Pedidos paralelos do browser: reutilização dentro da janela de tolerância é aceite
+  const grace = await call(null, "POST", "/auth/refresh", { refreshToken: login1.refreshToken });
+  check("reutilização imediata (pedidos paralelos) é tolerada", grace.status === 201, grace);
+  await sleep(Number(process.env.REFRESH_REUSE_GRACE_S ?? 10) * 1000 + 500);
   const reuse = await call(null, "POST", "/auth/refresh", { refreshToken: login1.refreshToken });
-  check("reutilizar refresh antigo → 401", reuse.status === 401);
+  check("reutilizar refresh antigo fora da janela → 401", reuse.status === 401);
   check("…e revoga a família (o token novo também deixa de servir)", (await call(null, "POST", "/auth/refresh", { refreshToken: r1.body.refreshToken })).status === 401);
   const login2 = (await call(null, "POST", "/auth/login", { email: ana, password: PW, clientId: "web" })).body;
   await call(null, "POST", "/auth/logout", { refreshToken: login2.refreshToken });

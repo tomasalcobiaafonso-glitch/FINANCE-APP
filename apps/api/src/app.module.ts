@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { PrismaService } from "./prisma/prisma.service";
+import { HealthController } from "./health/health.controller";
 import { AuthGuard } from "./auth/auth.guard";
 import { AuthController } from "./auth/auth.controller";
 import { AuthService } from "./auth/auth.service";
@@ -35,8 +36,9 @@ import { NotificationsController } from "./notifications/notifications.controlle
 import { BudgetAlertsService } from "./budgets/budget-alerts.service";
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }])],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: Number(process.env.RATE_LIMIT ?? 120) }])],
   controllers: [
+    HealthController,
     AuthController, TransactionsController, SettlementsController, BudgetsController, GoalsController,
     DashboardsController, NetWorthController, InvestmentsController, DocumentsController, CopilotController, ExportsController, CatalogController, NotificationsController,
   ],

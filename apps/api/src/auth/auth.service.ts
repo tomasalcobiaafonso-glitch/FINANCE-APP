@@ -28,6 +28,17 @@ const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 const CLIENTS: Record<string, Platform> = { web: "WEB", mobile: "MOBILE" };
 const REFRESH_DAYS: Record<Platform, number> = { WEB: 14, MOBILE: 90 };
 const RESET_TTL_MIN = 30;
+/** Validade do access token (curta; configurável para testes de expiração). */
+const ACCESS_TTL = () => process.env.ACCESS_TOKEN_TTL ?? "15m";
+const ACCESS_TTL_SECONDS = () => {
+  const m = ACCESS_TTL().match(/^(\d+)([smh])$/);
+  return m ? Number(m[1]) * { s: 1, m: 60, h: 3600 }[m[2] as "s" | "m" | "h"] : 900;
+};
+/**
+ * Janela em que um refresh token acabado de rodar ainda é aceite (pedidos paralelos do browser
+ * com o mesmo cookie). Fora dela, a reutilização é tratada como roubo e revoga a família.
+ */
+const REUSE_GRACE_MS = () => Number(process.env.REFRESH_REUSE_GRACE_S ?? 10) * 1000;
 // ±1 passo de 30 s para tolerar relógios dessincronizados
 authenticator.options = { window: 1 };
 const INVITE_TTL_DAYS = 7;
@@ -74,7 +85,7 @@ export class AuthService {
   async refresh(refreshToken: string, info: ClientInfo = {}) {
     const session = await this.prisma.session.findUnique({ where: { sessionToken: sha256(refreshToken) }, include: { user: true } });
     if (!session || session.revokedAt || session.expires < new Date()) throw new UnauthorizedException("Sessão inválida");
-    if (session.rotatedAt) {
+    if (session.rotatedAt && Date.now() - session.rotatedAt.getTime() > REUSE_GRACE_MS()) {
       await this.prisma.session.updateMany({ where: { familyId: session.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
       await this.audit(session.user.householdId, session.userId, "auth.refresh_reuse_detected", { familyId: session.familyId }, info);
       throw new UnauthorizedException("Sessão revogada por segurança");
@@ -82,7 +93,7 @@ export class AuthService {
     const amr = session.mfa ? ["pwd", "mfa"] : ["pwd"];
     const next = token();
     await this.prisma.$transaction([
-      this.prisma.session.update({ where: { id: session.id }, data: { rotatedAt: new Date() } }),
+      this.prisma.session.update({ where: { id: session.id }, data: { rotatedAt: session.rotatedAt ?? new Date() } }),
       this.prisma.session.create({
         data: {
           userId: session.userId, familyId: session.familyId, platform: session.platform, mfa: session.mfa, sessionToken: sha256(next),
@@ -90,8 +101,8 @@ export class AuthService {
         },
       }),
     ]);
-    const accessToken = await this.sign({ sub: session.userId, hid: session.user.householdId, plt: session.platform, amr }, "15m", "api");
-    return { accessToken, refreshToken: next, expiresIn: 900 };
+    const accessToken = await this.sign({ sub: session.userId, hid: session.user.householdId, plt: session.platform, amr }, ACCESS_TTL(), "api");
+    return { accessToken, refreshToken: next, expiresIn: ACCESS_TTL_SECONDS() };
   }
 
   async logout(refreshToken: string) {
@@ -103,7 +114,9 @@ export class AuthService {
   async listSessions(userId: string) {
     const rows = await this.prisma.session.findMany({
       where: { userId, revokedAt: null, rotatedAt: null, expires: { gt: new Date() } },
-      orderBy: { lastUsedAt: "desc" },
+      // Uma linha por dispositivo: renovações paralelas dentro da janela de tolerância criam irmãos na mesma família
+      distinct: ["familyId"],
+      orderBy: [{ lastUsedAt: "desc" }, { createdAt: "desc" }],
       select: { id: true, familyId: true, platform: true, deviceName: true, ip: true, userAgent: true, createdAt: true, lastUsedAt: true },
     });
     return rows;
@@ -247,7 +260,7 @@ export class AuthService {
 
   private async issue(userId: string, householdId: string, platform: Platform, amr: string[], info: ClientInfo) {
     await this.prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
-    const accessToken = await this.sign({ sub: userId, hid: householdId, plt: platform, amr }, "15m", "api");
+    const accessToken = await this.sign({ sub: userId, hid: householdId, plt: platform, amr }, ACCESS_TTL(), "api");
     const refreshToken = token();
     await this.prisma.session.create({
       data: {
@@ -255,7 +268,7 @@ export class AuthService {
         expires: new Date(Date.now() + REFRESH_DAYS[platform] * 864e5), deviceName: info.deviceName, ip: info.ip, userAgent: info.userAgent?.slice(0, 255),
       },
     });
-    return { mfaRequired: false as const, accessToken, refreshToken, expiresIn: 900 };
+    return { mfaRequired: false as const, accessToken, refreshToken, expiresIn: ACCESS_TTL_SECONDS() };
   }
 
   private sign(claims: AccessClaims, ttl: string, audience: string) {
