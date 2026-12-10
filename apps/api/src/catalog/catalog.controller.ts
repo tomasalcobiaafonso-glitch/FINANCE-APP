@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, BadRequestException, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
 import { Actor, ownersForView } from "@fc/domain";
-import { CurrentActor, WebOnly } from "../auth/decorators";
+import { CurrentActor, SessionMfa, WebOnly } from "../auth/decorators";
+import { ForbiddenException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PolicyService } from "../common/policy.service";
 import { CryptoService } from "../security/crypto.service";
@@ -15,6 +16,18 @@ const AccountDto = z.object({
   iban: z.string().regex(/^PT50\d{21}$|^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/).optional(), currency: z.string().length(3).default("EUR"),
   initialBalance: z.number().default(0), creditLimit: z.number().optional(), currentDebt: z.number().optional(),
   paymentDay: z.number().int().min(1).max(31).optional(), cashKind: z.enum(["WALLET", "SAFE", "PHYSICAL_FUND"]).optional(),
+});
+const CategoryPatch = z.object({
+  name: z.string().min(1).max(40).optional(), icon: z.string().optional(), color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  isEssential: z.boolean().optional(), parentId: z.string().uuid().nullable().optional(), sortOrder: z.number().int().optional(),
+});
+const Reorder = z.array(z.object({ id: z.string().uuid(), sortOrder: z.number().int(), parentId: z.string().uuid().nullable().optional() })).max(500);
+const AccountPatch = z.object({
+  name: z.string().min(1).optional(), institution: z.string().nullable().optional(), creditLimit: z.number().nullable().optional(),
+  currentDebt: z.number().nullable().optional(), paymentDay: z.number().int().min(1).max(31).nullable().optional(),
+  color: z.string().optional(), icon: z.string().optional(), includeInNetWorth: z.boolean().optional(), isArchived: z.boolean().optional(),
+  /** Acerto de saldo: define o saldo atual real (ex.: após conferir com o banco). */
+  currentBalance: z.number().optional(),
 });
 const SettingsDto = z.object({ allowMutualEdit: z.boolean().optional(), defaultSplitPctA: z.number().min(0).max(100).optional(), name: z.string().optional() });
 
@@ -33,8 +46,11 @@ export class CatalogController {
 
   @WebOnly()
   @Patch("household/settings")
-  settings(@CurrentActor() a: Actor, @Body() body: unknown) {
-    return this.prisma.household.update({ where: { id: a.householdId }, data: SettingsDto.parse(body) });
+  settings(@CurrentActor() a: Actor, @SessionMfa() mfa: boolean, @Body() body: unknown) {
+    const dto = SettingsDto.parse(body);
+    // Ligar a edição mútua dá acesso de escrita aos dados do parceiro → exige sessão com 2FA
+    if (dto.allowMutualEdit === true && !mfa) throw new ForbiddenException("Ative a autenticação de dois fatores e volte a entrar para permitir a edição mútua");
+    return this.prisma.household.update({ where: { id: a.householdId }, data: dto });
   }
 
   @Get("categories")
@@ -51,6 +67,55 @@ export class CatalogController {
     return this.prisma.scoped(a.householdId, (tx) => tx.category.create({ data: { ...dto, householdId: a.householdId, slug: slugify(dto.name) } }));
   }
 
+  @WebOnly()
+  @Patch("categories/:id")
+  updateCategory(@CurrentActor() a: Actor, @Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const dto = CategoryPatch.parse(body);
+    return this.prisma.scoped(a.householdId, async (tx) => {
+      if (dto.parentId === id) throw new BadRequestException("Uma categoria não pode ser subcategoria de si própria");
+      if (dto.parentId) {
+        const p = await tx.category.findUnique({ where: { id: dto.parentId } });
+        if (!p || p.parentId) throw new BadRequestException("Só são permitidos dois níveis de categorias");
+      }
+      return tx.category.update({ where: { id }, data: { ...dto, slug: dto.name ? slugify(dto.name) : undefined } });
+    });
+  }
+
+  @WebOnly()
+  @Post("categories/reorder")
+  reorder(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const items = Reorder.parse(body);
+    return this.prisma.scoped(a.householdId, async (tx) => {
+      for (const i of items) await tx.category.update({ where: { id: i.id }, data: { sortOrder: i.sortOrder, parentId: i.parentId } });
+      return { ok: true, count: items.length };
+    });
+  }
+
+  /**
+   * Arquiva a categoria (e subcategorias). Com ?reassignTo=<id> move movimentos,
+   * linhas de orçamento e comerciantes para outra categoria do mesmo tipo.
+   */
+  @WebOnly()
+  @Delete("categories/:id")
+  archiveCategory(@CurrentActor() a: Actor, @Param("id", ParseUUIDPipe) id: string, @Query("reassignTo") reassignTo?: string) {
+    return this.prisma.scoped(a.householdId, async (tx) => {
+      const cat = await tx.category.findUnique({ where: { id }, include: { children: true } });
+      if (!cat) throw new NotFoundException();
+      const ids = [id, ...cat.children.map((c) => c.id)];
+      const used = await tx.transaction.count({ where: { categoryId: { in: ids }, deletedAt: null } });
+      if (used && !reassignTo) throw new BadRequestException(`A categoria tem ${used} movimentos: indique ?reassignTo=<categoria>`);
+      if (reassignTo) {
+        const target = await tx.category.findUnique({ where: { id: reassignTo } });
+        if (!target || target.kind !== cat.kind || ids.includes(target.id)) throw new BadRequestException("Categoria de destino inválida");
+        await tx.transaction.updateMany({ where: { categoryId: { in: ids } }, data: { categoryId: reassignTo } });
+        await tx.merchant.updateMany({ where: { defaultCategoryId: { in: ids } }, data: { defaultCategoryId: reassignTo } });
+        await tx.budgetLine.deleteMany({ where: { categoryId: { in: ids } } });
+      }
+      await tx.category.updateMany({ where: { id: { in: ids } }, data: { archivedAt: new Date() } });
+      return { ok: true, moved: used };
+    });
+  }
+
   @Get("accounts")
   async accounts(@CurrentActor() a: Actor, @Query("view") view: "personal" | "partner" | "joint" = "joint") {
     const owners = ownersForView(view, a.userId, await this.policy.partnerOf(a));
@@ -58,6 +123,26 @@ export class CatalogController {
       tx.financialAccount.findMany({ where: { householdId: a.householdId, ownerId: { in: owners }, deletedAt: null }, orderBy: [{ type: "asc" }, { name: "asc" }] }),
     );
     return rows.map(({ ibanEnc, ...r }) => r); // IBAN nunca sai em claro na listagem (só ibanLast4)
+  }
+
+  @Patch("accounts/:id")
+  async updateAccount(@CurrentActor() a: Actor, @Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const dto = AccountPatch.parse(body);
+    const acc = await this.prisma.scoped(a.householdId, (tx) => tx.financialAccount.findFirst({ where: { id, deletedAt: null } }));
+    await this.policy.assert(a, "update", acc);
+    return this.prisma.scoped(a.householdId, (tx) => tx.financialAccount.update({ where: { id }, data: dto, omit: { ibanEnc: true } }));
+  }
+
+  /** Contas com movimentos são arquivadas (histórico preservado); vazias são apagadas (soft). */
+  @Delete("accounts/:id")
+  async deleteAccount(@CurrentActor() a: Actor, @Param("id", ParseUUIDPipe) id: string) {
+    const acc = await this.prisma.scoped(a.householdId, (tx) => tx.financialAccount.findFirst({ where: { id, deletedAt: null } }));
+    await this.policy.assert(a, "delete", acc);
+    return this.prisma.scoped(a.householdId, async (tx) => {
+      const used = await tx.transaction.count({ where: { OR: [{ accountId: id }, { transferToId: id }], deletedAt: null } });
+      await tx.financialAccount.update({ where: { id }, data: used ? { isArchived: true } : { deletedAt: new Date() } });
+      return { ok: true, archived: used > 0 };
+    });
   }
 
   @Post("accounts")

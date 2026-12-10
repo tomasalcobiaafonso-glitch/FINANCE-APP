@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import OpenAI from "openai";
+import { ServiceUnavailableException } from "@nestjs/common";
+import { createLlmClient } from "../ai/llm";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import type { Actor } from "@fc/domain";
 import { PrismaService } from "../prisma/prisma.service";
@@ -13,15 +14,13 @@ Usa SEMPRE as ferramentas para obter números — nunca inventes valores. Se fal
 
 @Injectable()
 export class CopilotService {
-  private client = new OpenAI({
-    // Azure OpenAI (região EU) em produção; OpenAI direto em desenvolvimento
-    baseURL: process.env.AZURE_OPENAI_ENDPOINT ? `${process.env.AZURE_OPENAI_ENDPOINT}/openai/v1` : undefined,
-    apiKey: process.env.AZURE_OPENAI_KEY ?? process.env.OPENAI_API_KEY ?? "missing",
-  });
+  private llm = createLlmClient();
 
   constructor(private prisma: PrismaService, private tools: CopilotTools) {}
 
   async ask(actor: Actor, question: string, threadId?: string) {
+    if (!this.llm) throw new ServiceUnavailableException("Copiloto indisponível: configure AZURE_OPENAI_ENDPOINT/AZURE_OPENAI_KEY");
+    const client = this.llm;
     const users = await this.prisma.user.findMany({ where: { householdId: actor.householdId }, select: { name: true } });
     const thread = threadId
       ? await this.prisma.aiThread.findFirstOrThrow({ where: { id: threadId, userId: actor.userId }, include: { messages: { orderBy: { createdAt: "asc" }, take: 20 } } })
@@ -35,7 +34,7 @@ export class CopilotService {
     const toolLog: { name: string; args: unknown }[] = [];
 
     for (let step = 0; step < 6; step++) {
-      const res = await this.client.chat.completions.create({
+      const res = await client.chat.completions.create({
         model: process.env.COPILOT_MODEL ?? "gpt-5",
         messages,
         tools: TOOL_DEFS.map((t) => ({ type: "function" as const, function: t as any })),

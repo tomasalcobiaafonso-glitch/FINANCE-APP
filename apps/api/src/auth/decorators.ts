@@ -9,3 +9,6 @@ export const WEB_ONLY = "webOnly";
 export const WebOnly = () => SetMetadata(WEB_ONLY, true);
 
 export const CurrentActor = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<AuthedRequest>().actor);
+
+/** true se o access token foi emitido após segundo fator. */
+export const SessionMfa = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<AuthedRequest>().mfa);

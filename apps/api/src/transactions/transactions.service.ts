@@ -1,9 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Actor, allocate, can, fromCents, normalizeMerchant, ownersForView, toCents } from "@fc/domain";
 import { PrismaService } from "../prisma/prisma.service";
 import { PolicyService } from "../common/policy.service";
-import { CreateTransaction, ListTransactions } from "./transactions.dto";
+import { CreateTransaction, ListTransactions, UpdateTransaction } from "./transactions.dto";
+import { BudgetAlertsService } from "../budgets/budget-alerts.service";
 
 const INCLUDE = {
   category: { select: { id: true, name: true, icon: true, color: true, parent: { select: { name: true } } } },
@@ -15,7 +16,7 @@ const INCLUDE = {
 
 @Injectable()
 export class TransactionsService {
-  constructor(private prisma: PrismaService, private policy: PolicyService) {}
+  constructor(private prisma: PrismaService, private policy: PolicyService, private alerts: BudgetAlertsService) {}
 
   async list(actor: Actor, q: ListTransactions) {
     const partner = await this.policy.partnerOf(actor);
@@ -52,8 +53,17 @@ export class TransactionsService {
     };
   }
 
+  async get(actor: Actor, id: string) {
+    const t = await this.prisma.scoped(actor.householdId, (tx) =>
+      tx.transaction.findFirst({ where: { id, deletedAt: null }, include: { ...INCLUDE, documents: { include: { document: { select: { id: true, fileName: true, type: true, mimeType: true, merchantName: true, totalAmount: true } } } } } }),
+    );
+    await this.policy.assert(actor, "read", t);
+    const policy = await this.prisma.household.findUniqueOrThrow({ where: { id: actor.householdId }, select: { allowMutualEdit: true } });
+    return { ...t!, editable: can(actor, "update", t!, policy).allowed };
+  }
+
   async create(actor: Actor, dto: CreateTransaction) {
-    return this.prisma.scoped(actor.householdId, async (tx) => {
+    const created = await this.prisma.scoped(actor.householdId, async (tx) => {
       const merchant = dto.merchantName ? await this.upsertMerchant(tx, actor.householdId, dto.merchantName, dto.categoryId) : null;
       const fxRate = 1; // TODO fase 3: taxas BCE diárias para moedas ≠ EUR
       const created = await tx.transaction.create({
@@ -91,15 +101,38 @@ export class TransactionsService {
       await this.applyBalance(tx, created.type, created.amount, created.accountId, created.transferToId, 1);
       return created;
     });
+    if (created.type === "EXPENSE") this.alerts.schedule(actor.householdId, created.ownerId, created.categoryId, created.date);
+    return created;
   }
 
-  async update(actor: Actor, id: string, dto: Partial<CreateTransaction>) {
+  async attachDocuments(actor: Actor, id: string, documentIds: string[], detach = false) {
+    const t = await this.prisma.scoped(actor.householdId, (tx) => tx.transaction.findFirst({ where: { id, deletedAt: null } }));
+    await this.policy.assert(actor, "update", t);
+    return this.prisma.scoped(actor.householdId, async (tx) => {
+      if (detach) await tx.transactionDocument.deleteMany({ where: { transactionId: id, documentId: { in: documentIds } } });
+      else {
+        const docs = await tx.document.count({ where: { id: { in: documentIds }, householdId: actor.householdId } });
+        if (docs !== documentIds.length) throw new NotFoundException("Documento não encontrado");
+        await tx.transactionDocument.createMany({ data: documentIds.map((documentId) => ({ transactionId: id, documentId })), skipDuplicates: true });
+      }
+      return tx.transaction.findUniqueOrThrow({ where: { id }, include: INCLUDE });
+    });
+  }
+
+  async update(actor: Actor, id: string, dto: UpdateTransaction) {
     const existing = await this.prisma.scoped(actor.householdId, (tx) => tx.transaction.findFirst({ where: { id, deletedAt: null } }));
     await this.policy.assert(actor, "update", existing);
     return this.prisma.scoped(actor.householdId, async (tx) => {
       await this.applyBalance(tx, existing!.type, existing!.amount, existing!.accountId, existing!.transferToId, -1);
-      if (dto.split) await tx.transactionSplit.deleteMany({ where: { transactionId: id } });
       const amount = dto.amount ?? Number(existing!.amount);
+      // Valor alterado numa despesa partilhada sem nova divisão → recalcula as partes com as mesmas percentagens
+      let split = dto.shared === false ? undefined : dto.split;
+      if (!split && dto.shared !== false && dto.amount != null && existing!.isShared) {
+        const current = await tx.transactionSplit.findMany({ where: { transactionId: id } });
+        split = Object.fromEntries(current.map((c) => [c.userId, Number(c.percentage)]));
+      }
+      if (split || dto.shared === false) await tx.transactionSplit.deleteMany({ where: { transactionId: id } });
+      const merchant = dto.merchantName ? await this.upsertMerchant(tx, actor.householdId, dto.merchantName, dto.categoryId ?? existing!.categoryId ?? undefined) : null;
       const updated = await tx.transaction.update({
         where: { id },
         data: {
@@ -112,13 +145,18 @@ export class TransactionsService {
           notes: dto.notes,
           paymentMethod: dto.paymentMethod,
           tags: dto.tags,
-          isShared: dto.split ? true : undefined,
-          splits: dto.split ? { create: this.buildSplits(amount, dto.split) } : undefined,
+          merchantId: merchant?.id,
+          vatAmount: dto.vatAmount,
+          isShared: dto.shared === false ? false : split ? true : undefined,
+          splits: split ? { create: this.buildSplits(amount, split) } : undefined,
         },
         include: INCLUDE,
       });
       await this.applyBalance(tx, updated.type, updated.amount, updated.accountId, updated.transferToId, 1);
       return updated;
+    }).then((u) => {
+      if (u.type === "EXPENSE") this.alerts.schedule(actor.householdId, u.ownerId, u.categoryId, u.date);
+      return u;
     });
   }
 

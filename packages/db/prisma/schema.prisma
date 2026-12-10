@@ -172,6 +172,7 @@ model Household {
   recurring    RecurringRule[]
   merchants    Merchant[]
   auditLogs    AuditLog[]
+  invites      HouseholdInvite[]
 }
 
 model User {
@@ -184,6 +185,7 @@ model User {
   passwordHash  String? // argon2id
   mfaEnabled    Boolean   @default(false)
   mfaSecretEnc  String? // TOTP secret encriptado AES-256-GCM
+  mfaLastStep   Int? // último passo TOTP aceite (anti-replay)
   locale        String    @default("pt-PT")
   timezone      String    @default("Europe/Lisbon")
   lastLoginAt   DateTime?
@@ -196,6 +198,8 @@ model User {
   sessions       Session[]
   devices        TrustedDevice[]
   recoveryCodes  RecoveryCode[]
+  resetTokens    PasswordResetToken[]
+  pushTokens     PushToken[]
   accounts       FinancialAccount[]
   transactions   Transaction[]      @relation("TxOwner")
   paidTx         Transaction[]      @relation("TxPayer")
@@ -236,14 +240,62 @@ model AuthAccount {
   @@unique([provider, providerAccountId])
 }
 
+// Sessão = refresh token rotativo. Cada rotação cria nova linha na mesma "família";
+// reutilizar um token já rodado revoga a família inteira (deteção de roubo).
 model Session {
-  id           String   @id @default(uuid()) @db.Uuid
-  sessionToken String   @unique
-  userId       String   @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  sessionToken String    @unique // SHA-256 do refresh token
+  familyId     String    @db.Uuid
+  userId       String    @db.Uuid
   expires      DateTime
-  platform     Platform @default(WEB)
+  platform     Platform  @default(WEB)
+  deviceName   String?
   ip           String?
   userAgent    String?
+  mfa          Boolean   @default(false)
+  rotatedAt    DateTime?
+  revokedAt    DateTime?
+  lastUsedAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId, revokedAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Convite para o(a) parceiro(a) entrar no agregado
+model HouseholdInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  householdId String    @db.Uuid
+  invitedById String    @db.Uuid
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+}
+
+model PushToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  token      String   @unique // ExponentPushToken[...]
+  platform   String // ios | android
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -839,10 +891,13 @@ model Notification {
   body      String
   data      Json?
   readAt    DateTime?
+  dedupeKey String? // ex.: "budget:<id>:<categoryId>:2026-12:90" → alerta só uma vez
+  pushedAt  DateTime?
   createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, dedupeKey])
   @@index([userId, readAt])
 }
 

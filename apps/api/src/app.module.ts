@@ -29,15 +29,19 @@ import { CopilotService } from "./copilot/copilot.service";
 import { CopilotTools } from "./copilot/copilot.tools";
 import { ExportsController } from "./exports/exports.controller";
 import { CatalogController } from "./catalog/catalog.controller";
+import { MailerService } from "./mail/mailer.service";
+import { NotificationsService } from "./notifications/notifications.service";
+import { NotificationsController } from "./notifications/notifications.controller";
+import { BudgetAlertsService } from "./budgets/budget-alerts.service";
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }])],
   controllers: [
     AuthController, TransactionsController, SettlementsController, BudgetsController, GoalsController,
-    DashboardsController, NetWorthController, InvestmentsController, DocumentsController, CopilotController, ExportsController, CatalogController,
+    DashboardsController, NetWorthController, InvestmentsController, DocumentsController, CopilotController, ExportsController, CatalogController, NotificationsController,
   ],
   providers: [
-    PrismaService, AuthService, PolicyService, CryptoService, TransactionsService, SettlementsService, BudgetsService,
+    PrismaService, AuthService, MailerService, NotificationsService, BudgetAlertsService, PolicyService, CryptoService, TransactionsService, SettlementsService, BudgetsService,
     DashboardsService, NetWorthService, DocumentsService, OcrService, CopilotService, CopilotTools,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },

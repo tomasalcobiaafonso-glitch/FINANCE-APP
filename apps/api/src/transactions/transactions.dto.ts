@@ -32,7 +32,10 @@ export const CreateTransactionDto = z
   })
   .refine((d) => d.type !== "TRANSFER" || (d.accountId && d.transferToId), { message: "Transferências exigem conta origem e destino" });
 
-export const UpdateTransactionDto = CreateTransactionDto.innerType().innerType().partial();
+export const UpdateTransactionDto = CreateTransactionDto.innerType().innerType().partial()
+  .extend({ shared: z.literal(false).optional() }) // { shared: false } → deixa de ser partilhada
+  .refine((d) => !d.split || Math.abs(Object.values(d.split).reduce((a, b) => a + b, 0) - 100) < 1e-6, { message: "A divisão deve somar 100%", path: ["split"] });
+export type UpdateTransaction = z.infer<typeof UpdateTransactionDto>;
 
 export const ListTransactionsQuery = z.object({
   view: z.enum(["personal", "partner", "joint"]).default("joint"),

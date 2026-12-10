@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import DocumentIntelligence, { getLongRunningPoller, isUnexpected } from "@azure-rest/ai-document-intelligence";
-import OpenAI from "openai";
-import { fromAzureReceipt, needsVisionFallback, ReceiptDraft, suggestCategory } from "@fc/domain";
+import { createLlmClient } from "../ai/llm";
+import { fromAzureReceipt, needsVisionFallback, parseReceiptText, ReceiptDraft, suggestCategory } from "@fc/domain";
 
 const VISION_PROMPT = `És um extrator de faturas portuguesas. Devolve APENAS JSON com:
 {"merchant": string|null, "merchantNif": string|null, "date": "YYYY-MM-DD"|null, "time": "HH:mm"|null,
@@ -17,9 +17,14 @@ Regras: valores com ponto decimal; "total" é o TOTAL A PAGAR; datas portuguesas
 export class OcrService {
   private log = new Logger(OcrService.name);
   private di = process.env.AZURE_DOCINTEL_ENDPOINT
-    ? DocumentIntelligence(process.env.AZURE_DOCINTEL_ENDPOINT, { key: process.env.AZURE_DOCINTEL_KEY! })
+    ? DocumentIntelligence(
+        process.env.AZURE_DOCINTEL_ENDPOINT,
+        { key: process.env.AZURE_DOCINTEL_KEY! },
+        // HTTP só para emuladores locais nos testes; produção é sempre HTTPS
+        { allowInsecureConnection: /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(process.env.AZURE_DOCINTEL_ENDPOINT) },
+      )
     : null;
-  private openai = process.env.OPENAI_API_KEY ? new OpenAI() : null;
+  private openai = createLlmClient();
 
   async extract(image: Buffer, mimeType: string, merchantHistory: Record<string, string>): Promise<ReceiptDraft & { provider: string; raw: unknown }> {
     let draft: ReceiptDraft | null = null;
@@ -34,6 +39,11 @@ export class OcrService {
       const result: any = (await getLongRunningPoller(this.di, initial).pollUntilDone()).body;
       raw = result.analyzeResult;
       draft = fromAzureReceipt(raw?.documents?.[0], merchantHistory);
+      // Campos fiscais PT que o modelo genérico não extrai (ATCUD, NIF) vêm do texto completo
+      if (raw?.content) {
+        const pt = parseReceiptText(String(raw.content), merchantHistory);
+        draft = { ...draft, atcud: draft.atcud ?? pt.atcud, merchantNif: draft.merchantNif ?? pt.merchantNif, vat: draft.vat ?? pt.vat };
+      }
       provider = "azure-docintel";
     }
 

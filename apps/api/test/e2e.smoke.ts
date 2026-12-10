@@ -73,7 +73,9 @@ async function main() {
   check("mobile: não apaga despesa do parceiro → 403", (await call(tMobile, "DELETE", `/transactions/${b.body.id}`)).status === 403);
   check("web sem edição mútua → 403", (await call(tWeb, "PATCH", `/transactions/${b.body.id}`, { notes: "x" })).status === 403);
   check("mobile não altera configuração → 403", (await call(tMobile, "PATCH", "/household/settings", { allowMutualEdit: true })).status === 403);
-  check("web ativa edição mútua", (await call(tWeb, "PATCH", "/household/settings", { allowMutualEdit: true })).status === 200);
+  check("web sem 2FA não ativa edição mútua → 403", (await call(tWeb, "PATCH", "/household/settings", { allowMutualEdit: true })).status === 403);
+  // A ativação com 2FA é testada em e2e.fase1.ts; aqui liga-se diretamente
+  await admin.household.update({ where: { id: household.id }, data: { allowMutualEdit: true } });
   check("web com edição mútua → 200", (await call(tWeb, "PATCH", `/transactions/${b.body.id}`, { notes: "corrigido" })).status === 200);
   check("mobile continua sem poder (mesmo com edição mútua) → 403", (await call(tMobile, "PATCH", `/transactions/${b.body.id}`, { notes: "y" })).status === 403);
 
