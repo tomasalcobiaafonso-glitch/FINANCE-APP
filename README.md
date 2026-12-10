@@ -16,6 +16,7 @@ Plataforma de gestão financeira pessoal e patrimonial para um casal em Portugal
 | 5 | [Wireframes](docs/05-wireframes.md) |
 | 6 | [Plano de desenvolvimento e roadmap](docs/06-roadmap.md) |
 | 7 | [Testes, backups, escalabilidade e segurança](docs/07-qualidade-operacao.md) |
+| 8 | [Deploy Azure + TestFlight/Play](docs/08-deploy.md) |
 
 ## Estrutura
 
@@ -23,7 +24,7 @@ Plataforma de gestão financeira pessoal e patrimonial para um casal em Portugal
 financas-casal/
 ├── apps/
 │   ├── api/                 NestJS — REST /api/v1
-│   │   ├── src/auth/        login argon2id, MFA TOTP, JWT, guard (plataforma WEB/MOBILE)
+│   │   ├── src/auth/        registo, convite, login argon2id, 2FA TOTP, refresh rotativo, recuperação de password
 │   │   ├── src/common/      PolicyService (permissões), auditoria, erros Zod
 │   │   ├── src/security/    AES-256-GCM para campos sensíveis
 │   │   ├── src/transactions/  receitas, despesas, transferências, divisões
@@ -32,21 +33,23 @@ financas-casal/
 │   │   ├── src/documents/   upload Blob + OCR (Azure Document Intelligence → GPT-5 Vision)
 │   │   ├── src/copilot/     copiloto IA com ferramentas só de leitura
 │   │   ├── src/exports/     CSV / Excel
-│   │   └── test/e2e.smoke.ts  28 verificações E2E (permissões, acertos, RLS…)
-│   ├── web/                 Next.js 15 + Tailwind v4 + componentes estilo shadcn + Auth.js
-│   └── mobile/              Expo (React Native) — registo rápido, Fotografar Fatura, biometria
+│   │   ├── src/notifications/ mail/ health/   alertas + push Expo, email (ACS), sonda
+│   │   └── test/            e2e.smoke.ts (28) · e2e.fase1.ts (69) · fakes de OCR/LLM · fixtures
+│   ├── web/                 Next.js 15 + Tailwind v4 + componentes estilo shadcn + Auth.js (e2e/ Playwright)
+│   └── mobile/              Expo (React Native) — registo rápido, Fotografar Fatura, biometria, push (eas.json)
 ├── packages/
 │   ├── domain/              regras de negócio puras + 19 testes (Vitest)
 │   └── db/                  Prisma schema, migrações (incl. RLS), seed PT-PT
-├── infra/                   Bicep (Azure), Dockerfile, role SQL da aplicação
+├── infra/                   Bicep (staging/prod), Dockerfiles API/Web, role SQL da aplicação
+├── scripts/                 ci-start-api.sh
 ├── docs/
-└── .github/workflows/ci.yml
+└── .github/workflows/       ci.yml (testes + deploy) · mobile.yml (EAS)
 ```
 
 ## Arrancar localmente
 
 ```bash
-pnpm install
+pnpm install                               # node-linker=hoisted (exigido pelo Expo/Metro); React 19 na raiz, React 18 em apps/mobile
 docker compose up -d                       # PostgreSQL 16, Azurite (Blob), Redis
 cp .env.example .env
 pnpm --filter @fc/db exec prisma migrate deploy
@@ -57,8 +60,9 @@ psql "$DATABASE_URL" -f infra/db-app-role.sql   # role sem BYPASSRLS para a API
 pnpm --filter @fc/api build
 DATABASE_URL=postgresql://fc_app:fc_app@localhost:5432/financas node --require tsx/cjs apps/api/dist/apps/api/src/main.js
 
-# Web (porta 3000) — DEMO=1 mostra a UI com dados de exemplo, sem backend
-DEMO=1 AUTH_SECRET=dev pnpm --filter @fc/web dev
+# Web (porta 3000) — login real contra a API; DEMO=1 mostra a UI com dados de exemplo, sem backend
+AUTH_SECRET=dev-web API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/web dev
+# Utilizadores do seed: tomas@example.pt / parceira@example.pt — password Password!123
 
 # Mobile
 EXPO_PUBLIC_API_URL=http://<ip-local>:4000/api/v1 pnpm --filter @fc/mobile dev
@@ -67,11 +71,17 @@ EXPO_PUBLIC_API_URL=http://<ip-local>:4000/api/v1 pnpm --filter @fc/mobile dev
 ## Testes
 
 ```bash
-pnpm --filter @fc/domain test              # unitários do domínio
-# E2E (com a API a correr):
-API_URL=http://localhost:4000/api/v1 SETUP_DATABASE_URL=$DATABASE_URL pnpm --filter @fc/api exec tsx test/e2e.smoke.ts
+pnpm --filter @fc/domain test                       # unitários do domínio (19)
+# E2E — com Azurite, os fakes de OCR/LLM e a API a correr (ver scripts/ci-start-api.sh e a CI):
+pnpm --filter @fc/api fakes &                       # Azure Document Intelligence (4300) e OpenAI (4301) simulados
+API_URL=http://localhost:4000/api/v1 SETUP_DATABASE_URL=$DATABASE_URL pnpm --filter @fc/api e2e:smoke   # 28
+API_URL=http://localhost:4000/api/v1 SETUP_DATABASE_URL=$DATABASE_URL MAIL_OUTBOX_DIR=.outbox pnpm --filter @fc/api e2e:fase1   # 69
+MOBILE_IT_API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/mobile test   # 6
+WEB_URL=http://localhost:3000 MAIL_OUTBOX_DIR=.outbox pnpm --filter @fc/web e2e   # 30 (Playwright)
 ```
 
 ## Estado
 
-Fase 0 (fundações) concluída: ver [roadmap](docs/06-roadmap.md). Ecrãs Web *Orçamentos, Objetivos, Património, Investimentos, Arquivo, Relatórios* e as listas mobile estão especificados nos wireframes e são as próximas entregas (as APIs já existem).
+* **Fase 0** (fundações) e **fase 1** (MVP diário) concluídas no código — ver [roadmap](docs/06-roadmap.md).
+* Falta, por depender das vossas contas: primeiro deploy Azure e builds TestFlight/Play — passo a passo em [08-deploy.md](docs/08-deploy.md).
+* Próximo: fase 2 (património, investimentos, recorrências, relatórios PDF, dashboards configuráveis). Ecrãs Web *Objetivos, Património, Investimentos* continuam especificados nos wireframes (as APIs existem).
