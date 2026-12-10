@@ -7,3 +7,5 @@ dist
 !.env.example
 coverage
 *.log
+*.tsbuildinfo
+next-env.d.ts
