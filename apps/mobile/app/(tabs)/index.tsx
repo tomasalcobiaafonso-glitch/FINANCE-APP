@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
+import { Bell, Plus } from "lucide-react-native";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { useDaily, useMe, useMonthly, useSettlement } from "@/lib/queries";
 import { eur, t } from "@/lib/theme";
 
@@ -15,11 +17,18 @@ export default function Home() {
   const monthly = useMonthly(view);
   const settlement = useSettlement();
   const m = monthly.data?.current;
+  const unread = useQuery({ queryKey: ["notifications", "unread"], queryFn: () => api<any[]>("/notifications?unread=true") });
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} refreshControl={<RefreshControl refreshing={daily.isFetching} onRefresh={() => { daily.refetch(); monthly.refetch(); }} />}>
-        <Text style={{ color: t.ink2 }}>Olá, {me.data?.me?.name ?? "…"}</Text>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ color: t.ink2 }}>Olá, {me.data?.me?.name ?? "…"}</Text>
+          <Pressable onPress={() => router.push("/notificacoes")} accessibilityLabel="Notificações" hitSlop={12}>
+            <Bell color={t.ink} size={22} />
+            {!!unread.data?.length && <View style={{ position: "absolute", top: -2, right: -2, width: 9, height: 9, borderRadius: 5, backgroundColor: t.negative }} />}
+          </Pressable>
+        </View>
 
         <View style={{ flexDirection: "row", backgroundColor: t.surface2, borderRadius: 12, padding: 4 }}>
           {VIEWS.map((o) => (

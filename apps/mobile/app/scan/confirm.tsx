@@ -17,7 +17,7 @@ export default function Confirm() {
           {d.ocrConfidence != null && d.ocrConfidence < 0.8 ? "  ·  ⚠︎ verifique o valor" : ""}
         </Text>
       </View>
-      <QuickEntry initial={{ ...d, source: "OCR" }} onDone={() => router.dismissAll()} />
+      <QuickEntry initial={{ ...d, source: "OCR" }} onDone={() => router.dismissTo("/")} />
     </SafeAreaView>
   );
 }
