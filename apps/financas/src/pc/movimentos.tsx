@@ -19,10 +19,11 @@ export function Movimentos() {
   const [mes, setMes] = useState<string>(filtro.mes ?? "");
   const [tipo, setTipo] = useState<"" | "despesa" | "receita">("");
   const [categoria, setCategoria] = useState(filtro.categoria ?? "");
+  const [dia, setDia] = useState(filtro.dia ?? "");
   const [pessoa, setPessoa] = useState("");
   const [limite, setLimite] = useState(POR_PAGINA);
   const [fatura, setFatura] = useState<string | null>(null);
-  useEffect(() => { setProcura(filtro.loja ?? ""); setMes(filtro.mes ?? ""); setCategoria(filtro.categoria ?? ""); }, [filtro]);
+  useEffect(() => { setProcura(filtro.loja ?? ""); setMes(filtro.mes ?? ""); setCategoria(filtro.categoria ?? ""); setDia(filtro.dia ?? ""); }, [filtro]);
 
   const base = useMemo(() => movimentosDa(visao, movimentos), [visao, movimentos]);
   const meses = useMemo(() => [...new Set(base.map((m) => mesDe(m.data)))].sort().reverse(), [base]);
@@ -30,14 +31,14 @@ export function Movimentos() {
     const q = pesquisavel(procura.trim());
     const qLoja = filtro.loja && procura === filtro.loja ? normalizeMerchant(filtro.loja) : null;
     return base.filter((m) =>
-      (!mes || mesDe(m.data) === mes) && (!tipo || m.tipo === tipo) && (!categoria || m.categoria.codigo === categoria) && (!pessoa || m.pessoaId === pessoa) &&
+      (!mes || mesDe(m.data) === mes) && (!dia || m.data === dia) && (!tipo || m.tipo === tipo) && (!categoria || m.categoria.codigo === categoria) && (!pessoa || m.pessoaId === pessoa) &&
       (!q || (qLoja ? m.loja !== null && normalizeMerchant(m.loja) === qLoja : pesquisavel(`${m.loja ?? ""} ${m.nota} ${categoriaDe(porCodigo, m).nome}`).includes(q))));
-  }, [base, mes, tipo, categoria, pessoa, procura, filtro.loja, porCodigo]);
+  }, [base, mes, dia, tipo, categoria, pessoa, procura, filtro.loja, porCodigo]);
   useEffect(() => setLimite(POR_PAGINA), [lista]);
 
   const despesas = lista.reduce((s, m) => s + (m.tipo === "despesa" ? m.valorCentimos : 0), 0);
   const receitas = lista.reduce((s, m) => s + (m.tipo === "receita" ? m.valorCentimos : 0), 0);
-  const filtrado = !!(procura || mes || tipo || categoria || pessoa);
+  const filtrado = !!(procura || mes || dia || tipo || categoria || pessoa);
   const csv = () => {
     // Igual ao movimentos.csv do telemóvel (Excel PT: ";" e vírgula decimal), com a coluna da pessoa
     const q = (x: string) => (/[";\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
@@ -47,7 +48,7 @@ export function Movimentos() {
       linhas.push([m.data, q(p ? nomeDe(p) : ""), m.tipo, (m.valorCentimos / 100).toFixed(2).replace(".", ","), q(m.loja ?? ""), q(categoriaDe(porCodigo, m).nome), q(m.nota), String(m.faturas.length)].join(";"));
     }
     const nome = visao === JUNTOS ? "juntos" : nomeDe(pessoaPorId.get(visao)!).toLowerCase();
-    descarregar(new Blob(["\ufeff" + linhas.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }), `movimentos-${nome}${mes ? `-${mes}` : ""}.csv`);
+    descarregar(new Blob(["\ufeff" + linhas.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }), `movimentos-${nome}${dia ? `-${dia}` : mes ? `-${mes}` : ""}.csv`);
   };
   const sel = "h-10 rounded-xl border border-border bg-surface px-3 text-sm";
 
@@ -62,6 +63,7 @@ export function Movimentos() {
           <option value="">Todos os meses</option>
           {meses.map((m) => <option key={m} value={m}>{nomeMes(m)}</option>)}
         </select>
+        {dia && <button onClick={() => setDia("")} data-testid="filtro-dia" className="flex h-10 items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-sm font-medium text-brand">{dataCurta(dia)} <X className="size-3.5" /></button>}
         <select value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} aria-label="Tipo" className={sel}>
           <option value="">Despesas e receitas</option><option value="despesa">Só despesas</option><option value="receita">Só receitas</option>
         </select>
@@ -75,7 +77,7 @@ export function Movimentos() {
             {pessoas.map((p) => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}
           </select>
         )}
-        {filtrado && <button onClick={() => { setProcura(""); setMes(""); setTipo(""); setCategoria(""); setPessoa(""); }} className="flex h-10 items-center gap-1 rounded-xl px-3 text-sm text-ink-2 hover:bg-surface"><X className="size-4" /> Limpar</button>}
+        {filtrado && <button onClick={() => { setProcura(""); setMes(""); setDia(""); setTipo(""); setCategoria(""); setPessoa(""); }} className="flex h-10 items-center gap-1 rounded-xl px-3 text-sm text-ink-2 hover:bg-surface"><X className="size-4" /> Limpar</button>}
         <button onClick={csv} disabled={!lista.length} className="ml-auto flex h-10 items-center gap-1.5 rounded-xl bg-surface px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-40"><Download className="size-4" /> CSV (Excel)</button>
       </div>
 

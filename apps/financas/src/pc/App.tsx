@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FolderOpen, Goal, LayoutDashboard, List, Palette, PiggyBank, Receipt, Settings, Upload, Users } from "lucide-react";
+import { Calculator, CalendarDays, FolderOpen, Gauge, Gift, Goal, LayoutDashboard, List, Palette, PiggyBank, Receipt, Settings, Upload, Users } from "lucide-react";
 import { PainelPersonalizacao } from "@/comum/personalizar";
 import { cn, diaLocal, mesDe } from "@/comum/util";
 import { corPessoa, useEstado } from "./estado";
@@ -12,12 +12,20 @@ import { Orcamentos } from "./orcamentos";
 import { Objetivos } from "./objetivos";
 import { Faturas } from "./faturas";
 import { Definicoes } from "./definicoes";
+import { Indicadores } from "./indicadores";
+import { Calendario } from "./calendario";
+import { Simulador } from "./simulador";
+import { Wrapped } from "./wrapped";
 
 const SECOES: { id: Secao; nome: string; icone: typeof List }[] = [
   { id: "resumo", nome: "Resumo", icone: LayoutDashboard },
+  { id: "indicadores", nome: "Indicadores", icone: Gauge },
+  { id: "calendario", nome: "Calendário", icone: CalendarDays },
   { id: "movimentos", nome: "Movimentos", icone: List },
   { id: "orcamentos", nome: "Orçamentos", icone: PiggyBank },
   { id: "objetivos", nome: "Objetivos", icone: Goal },
+  { id: "simulador", nome: "Simulador", icone: Calculator },
+  { id: "wrapped", nome: "Wrapped", icone: Gift },
   { id: "faturas", nome: "Faturas", icone: Receipt },
   { id: "personalizar", nome: "Personalizar", icone: Palette },
   { id: "definicoes", nome: "Definições", icone: Settings },
@@ -70,9 +78,13 @@ export function App() {
               </header>
               <Frescura visao={visao} />
               {secao === "resumo" && <Resumo />}
+              {secao === "indicadores" && <Indicadores />}
+              {secao === "calendario" && <Calendario />}
               {secao === "movimentos" && <Movimentos />}
               {secao === "orcamentos" && <Orcamentos />}
               {secao === "objetivos" && <Objetivos />}
+              {secao === "simulador" && <Simulador key={visao} />}
+              {secao === "wrapped" && <Wrapped />}
               {secao === "faturas" && <Faturas />}
               {secao === "personalizar" && <div className="max-w-2xl rounded-2xl bg-surface p-6"><PainelPersonalizacao pc /></div>}
               {secao === "definicoes" && <Definicoes />}

@@ -116,3 +116,11 @@ button, a, [role="button"] { touch-action: manipulation; }
 .pintinho-salta { animation: pintinho .7s ease-in-out; }
 @keyframes balao { from { transform: translateY(6px) scale(.6); opacity: 0 } 15% { transform: none; opacity: 1 } 85% { opacity: 1 } to { opacity: 0 } }
 .balao { animation: balao 1.8s ease-out both; }
+
+/* ---------- Wrapped ---------- */
+@keyframes wrapped-barra { from { transform: scaleX(0) } to { transform: none } }
+.wrapped-barra { transform-origin: left; animation: wrapped-barra .9s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes wrapped-sobe { from { transform: scaleY(0) } to { transform: none } }
+.wrapped-sobe { transform-origin: bottom; animation: wrapped-sobe .8s cubic-bezier(.2,.9,.3,1.15) both; }
+@keyframes wrapped-zoom { 0% { transform: scale(0) rotate(-25deg) } 70% { transform: scale(2.5) rotate(6deg) } 100% { transform: scale(2.2) } }
+.wrapped-zoom { animation: wrapped-zoom .9s cubic-bezier(.2,.9,.3,1.2) .2s both; }

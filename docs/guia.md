@@ -73,6 +73,14 @@ Se o ficheiro chegar danificado ou incompleto, o PC recusa-o e **não altera nad
 
 Orçamentos, objetivos e personalizações (nomes, cores, categorias) só existem no PC.
 
+### Indicadores, calendário, simulador e Wrapped
+
+* **Indicadores:** escolham o mês e o período (*Mês*, *3/6/12 meses*, *Ano*). Estão em grupos: ritmo (média diária, previsão do fim do mês, dias até ao ordenado), hábitos (compras, valor médio, dias úteis vs. fim de semana, dia mais caro, lojas frequentes, efeito café < 5 €, delivery), estrutura (fixas vs. variáveis, essenciais vs. supérfluas, regra 50/30/20, peso da casa), tendência (vs. médias de 3/6/12 meses, categoria que mais subiu, inflação pessoal), casal (quem pagou, contribuições para objetivos), metas (ritmo do orçamento, categorias em risco, previsão dos objetivos, fundo de emergência em meses) e faturas. O **ⓘ** explica cada um. Em **Essenciais e supérfluas** escolhem a classe de cada categoria.
+* **Calendário:** cada quadrado é um dia, mais escuro = gastou-se mais. Passar o rato mostra o total e as maiores compras; clicar abre os movimentos desse dia. O ponto verde marca os dias de "Hoje não gastei nada".
+* **Simulador:** escolham uma regra pronta (60/20/20, 50/30/20, 70/20/10, 80/20) ou criem a vossa (nomes, percentagens e tipo de cada balde; têm de somar 100 %). Veem a regra vs. o que fizeram nos últimos 3 meses, a previsão até ao fim do ano e a poupança daqui a 1, 2, 3, 5 e 10 anos (ao ritmo atual vs. seguindo a regra, com o juro que indicarem). Para o fundo de emergência, criem um objetivo com "Emergência" no nome, ou indiquem o valor em *Já poupado*. As regras ficam guardadas (e vão na cópia de segurança).
+* **Wrapped 🎁:** o do mês abre no último dia do mês e o do ano a 30 de dezembro; aparece um aviso no Resumo. Passa sozinho; clicar à direita avança, à esquerda volta, espaço pausa, Esc fecha. Os anteriores ficam sempre na secção *Wrapped*.
+* As **despesas fixas** e os dias sem gastos vêm do telemóvel em cada importação (é preciso a versão nova da app no telemóvel).
+
 ## 6. Cópias de segurança — importante
 
 Os dados vivem dentro do browser. Se limparem os dados do Chrome ou perderem o aparelho, perdem o que lá estava. Portanto:

@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react";
 
-export type Secao = "resumo" | "movimentos" | "orcamentos" | "objetivos" | "faturas" | "personalizar" | "definicoes";
-export interface FiltroMovimentos { mes?: string; categoria?: string; loja?: string }
+export type Secao = "resumo" | "indicadores" | "calendario" | "movimentos" | "orcamentos" | "objetivos" | "simulador" | "wrapped" | "faturas" | "personalizar" | "definicoes";
+/** Filtro com que se abre uma secção (Movimentos: mês/dia/categoria/loja; Wrapped: edição a abrir). */
+export interface FiltroMovimentos { mes?: string; dia?: string; categoria?: string; loja?: string; wrapped?: string }
 
 export interface Nav {
   visao: string;

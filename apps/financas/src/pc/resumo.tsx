@@ -9,6 +9,7 @@ import { agruparPorPessoa, movimentosDa, pessoasDa, rotulosMeses, seriesDe, seri
 import { BarrasHorizontais, BarrasMensais, Legenda, Medidor, NIVEL } from "./graficos";
 import { useNav } from "./nav";
 import { Emoji } from "@/comum/emoji";
+import { AvisoWrapped } from "./wrapped";
 
 export function SeletorMes() {
   const { mes, setMes } = useNav();
@@ -63,6 +64,7 @@ export function Resumo() {
 
   return (
     <div className="space-y-5">
+      <AvisoWrapped />
       <div className="flex flex-wrap items-center justify-between gap-3"><SeletorMes /></div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

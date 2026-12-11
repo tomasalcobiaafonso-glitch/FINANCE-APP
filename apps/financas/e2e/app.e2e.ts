@@ -165,6 +165,44 @@ async function main() {
     verificar((await pc.getByTestId("objetivo-atual").textContent())?.startsWith("250,00"), "objetivo com 250 € juntos", await pc.getByTestId("objetivo-atual").textContent());
     await foto(pc, "pc-objetivos");
 
+
+    // Indicadores (Juntos: 4 despesas, 110,90 €)
+    console.log("PC: indicadores, calendário, simulador");
+    const secao = (n: string) => pc.getByRole("button", { name: n, exact: true }).first().click();
+    await secao("Indicadores");
+    verificar((await pc.getByTestId("pc-kpi-compras").textContent())?.includes("4"), "indicadores: 4 compras", await pc.getByTestId("pc-kpi-compras").textContent());
+    verificar((await pc.getByTestId("pc-kpi-essenciais").textContent())?.includes("92%"), "essenciais = 92% (supermercado + combustível)", await pc.getByTestId("pc-kpi-essenciais").textContent());
+    verificar(await pc.getByTestId("pc-kpi-pago").count(), "Juntos mostra quem pagou");
+    await foto(pc, "pc-indicadores");
+    await pc.getByRole("button", { name: "Essenciais e supérfluas" }).click();
+    await pc.getByRole("radiogroup", { name: "Classe de Supermercado" }).getByRole("radio", { name: "Supérflua" }).click();
+    await pc.keyboard.press("Escape");
+    await pc.waitForTimeout(300);
+    verificar((await pc.getByTestId("pc-kpi-essenciais").textContent())?.includes("54%"), "mudar a classe do supermercado muda os essenciais para 54%", await pc.getByTestId("pc-kpi-essenciais").textContent());
+    await pc.getByRole("radio", { name: "12 meses" }).click();
+    verificar((await pc.getByTestId("pc-kpi-compras").textContent())?.includes("4"), "período de 12 meses");
+    // Calendário: o dia de hoje tem 110,90 € e abre os movimentos desse dia
+    await secao("Calendário");
+    const hojePc = await pc.evaluate(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10));
+    verificar((await pc.locator(`[data-dia="${hojePc}"]`).getAttribute("data-total")) === "11090", "calendário: hoje = 110,90 €");
+    await foto(pc, "pc-calendario");
+    await pc.locator(`[data-dia="${hojePc}"]`).click();
+    await pc.getByTestId("filtro-dia").waitFor();
+    verificar((await pc.getByTestId("linha-movimento").count()) === 6, "clicar no dia mostra os 6 movimentos de hoje");
+    // Simulador: regras editáveis e guardadas
+    await secao("Simulador");
+    await pc.getByRole("button", { name: "50 / 30 / 20" }).click();
+    verificar((await pc.getByTestId("balde").count()) === 3 && (await pc.getByTestId("soma-regras").textContent())?.includes("100%"), "predefinição 50/30/20 com 3 baldes");
+    await pc.getByLabel("Desejos (%)").fill("20");
+    verificar((await pc.getByTestId("soma-regras").textContent())?.includes("90%"), "aviso quando as regras não somam 100%");
+    await pc.getByLabel("Poupança (%)").fill("30");
+    await pc.waitForTimeout(800);
+    await pc.reload();
+    await pc.getByLabel("Poupança (%)").waitFor();
+    verificar((await pc.getByLabel("Poupança (%)").inputValue()) === "30", "regras do simulador ficam guardadas");
+    verificar((await pc.getByTestId("tabela-previsao").locator("tbody tr").count()) >= 5, "previsões a 1, 2, 3, 5 e 10 anos");
+    await foto(pc, "pc-simulador");
+
     // Reimportar depois de apagar um movimento no telemóvel
     console.log("Reimportação");
     await t2.p.getByTestId("movimento").filter({ hasText: "Padaria" }).click();
@@ -231,6 +269,35 @@ async function main() {
     await pc2.getByRole("tab", { name: "Juntos" }).waitFor();
     await pc2.getByRole("button", { name: "Objetivos" }).click();
     verificar((await pc2.getByTestId("objetivo").count()) === 1, "cópia restaura objetivos e as duas pessoas");
+    await pc2.getByRole("button", { name: "Simulador", exact: true }).click();
+    verificar((await pc2.getByLabel("Poupança (%)").inputValue()) === "30", "cópia restaura as regras do simulador");
+
+    // Wrapped: no último dia do mês abre o do mês (o relógio do browser é adiantado)
+    console.log("Wrapped");
+    const agora = new Date();
+    const pc3 = await (await b.newContext({ viewport: { width: 1400, height: 900 }, locale: "pt-PT" })).newPage();
+    const errosPC3 = errosDe(pc3);
+    await pc3.clock.install({ time: new Date(agora.getFullYear(), agora.getMonth() + 1, 0, 12) });
+    await pc3.clock.resume();
+    await pc3.goto(`${URL_BASE}/pc/`);
+    await pc3.getByTestId("importar-ficheiro").setInputFiles([zip1, zip2b]);
+    await confirmarImportacao(pc3);
+    await confirmarImportacao(pc3);
+    await pc3.getByTestId("aviso-wrapped").waitFor();
+    verificar(true, "aviso do Wrapped no último dia do mês");
+    await pc3.getByRole("button", { name: "Ver agora" }).click();
+    await pc3.getByTestId("slide-intro").waitFor();
+    await pc3.keyboard.press("ArrowRight");
+    await pc3.getByTestId("slide-total").waitFor();
+    await pc3.waitForFunction(() => document.querySelector('[data-testid="wrapped-total"]')?.textContent?.replace(/\s/g, "") === "102,40€", null, { timeout: 5000 }).catch(() => {});
+    verificar((await pc3.getByTestId("wrapped-total").textContent())?.replace(/\s/g, "") === "102,40€", "Wrapped conta o total do mês (102,40 €)", await pc3.getByTestId("wrapped-total").textContent());
+    await foto(pc3, "pc-wrapped", false);
+    for (let i = 0; i < 12 && !(await pc3.getByTestId("slide-fim").count()); i++) await pc3.keyboard.press("ArrowRight");
+    verificar(await pc3.getByTestId("slide-fim").count(), "Wrapped chega ao resumo final");
+    await pc3.keyboard.press("Escape");
+    await pc3.getByTestId("wrapped").waitFor({ state: "detached" });
+    verificar(!(await pc3.getByTestId("aviso-wrapped").count()), "depois de visto, o aviso desaparece");
+    verificar(errosPC3.length === 0, "Wrapped sem erros de JavaScript", errosPC3);
 
     console.log("Novidades do telemóvel");
     const t3 = await telemovel(b, "Rita");
@@ -274,6 +341,12 @@ async function main() {
     const zip3 = unzipSync(new Uint8Array(readFileSync(await exportar(t3.p, "rita.zip"))));
     const dados3 = JSON.parse(strFromU8(zip3["dados.json"]));
     verificar(dados3.recorrentes?.length === 1 && dados3.diasSemGastos?.length === 1, "zip leva a fixa e o dia sem gastos");
+    // O PC guarda as fixas: a renda conta como despesa fixa nos indicadores
+    await pc2.getByTestId("importar-ficheiro").setInputFiles(join(TMP, "rita.zip"));
+    await confirmarImportacao(pc2);
+    await pc2.getByRole("tab", { name: "Rita" }).click();
+    await pc2.getByRole("button", { name: "Indicadores", exact: true }).click();
+    verificar((await pc2.getByTestId("pc-kpi-fixas").textContent())?.includes("98%"), "PC: 98% do gasto da Rita em fixas (renda)", await pc2.getByTestId("pc-kpi-fixas").textContent());
 
     // Restaurar no telemóvel novo a partir do ficheiro exportado
     console.log("Telemóvel novo");

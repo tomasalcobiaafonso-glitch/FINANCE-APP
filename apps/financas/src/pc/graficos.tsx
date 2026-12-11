@@ -4,11 +4,11 @@ import { cn, eurC } from "@/comum/util";
 export interface Serie { id: string; nome: string; cor: string; valores: number[] }
 
 /** Legenda (só com 2+ séries). A forma imita a marca: retângulo para barras. */
-export function Legenda({ series }: { series: Pick<Serie, "id" | "nome" | "cor">[] }) {
+export function Legenda({ series, linha = false }: { series: Pick<Serie, "id" | "nome" | "cor">[]; linha?: boolean }) {
   if (series.length < 2) return null;
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-label="Legenda">
-      {series.map((s) => <li key={s.id} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.cor }} />{s.nome}</li>)}
+      {series.map((s) => <li key={s.id} className="flex items-center gap-1.5"><span className={linha ? "h-0.5 w-4 rounded" : "h-2.5 w-2.5 rounded-sm"} style={{ background: s.cor }} />{s.nome}</li>)}
     </ul>
   );
 }
@@ -148,6 +148,88 @@ export function Medidor({ pct, nivel, fina = false }: { pct: number; nivel: keyo
   return (
     <div className={cn("relative w-full rounded-full bg-surface-2", fina ? "h-1.5" : "h-2.5")} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(pct))} aria-label={NIVEL[nivel].texto}>
       <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(pct > 0 ? 2 : 0, pct))}%`, background: NIVEL[nivel].cor }} />
+    </div>
+  );
+}
+
+/** Linha pequena (tendência) para um indicador. O último ponto fica marcado; passar o rato mostra o valor de cada mês. */
+export function Sparkline({ valores, rotulos, formatar = (v) => eurC(v, true), largura = 120, altura = 32 }: {
+  valores: number[]; rotulos: string[]; formatar?: (v: number) => string; largura?: number; altura?: number;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (valores.length < 2) return null;
+  const max = Math.max(...valores), min = Math.min(...valores, 0);
+  const x = (i: number) => 3 + (i / (valores.length - 1)) * (largura - 6);
+  const y = (v: number) => altura - 3 - ((v - min) / (max - min || 1)) * (altura - 6);
+  const d = valores.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const i = hover ?? valores.length - 1;
+  return (
+    <div className="relative inline-block" onPointerLeave={() => setHover(null)}>
+      <svg width={largura} height={altura} className="overflow-visible" role="img" aria-label={`Tendência: ${valores.map((v, k) => `${rotulos[k]} ${formatar(v)}`).join(", ")}`}
+        onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(valores.length - 1, Math.round(((e.clientX - r.left - 3) / (largura - 6)) * (valores.length - 1))))); }}>
+        <path d={d} fill="none" stroke="var(--color-brand)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(i)} cy={y(valores[i]!)} r={3.5} fill="var(--color-brand)" stroke="var(--color-surface)" strokeWidth={2} />
+      </svg>
+      {hover !== null && (
+        <span role="tooltip" className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-lg border border-border bg-surface px-2 py-1 text-[11px] shadow-lg" style={{ left: x(hover), transform: "translateX(-50%)" }}>
+          <span className="text-ink-3">{rotulos[hover]}</span> <b className="tabular">{formatar(valores[hover]!)}</b>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Linhas no mesmo eixo (p.ex. poupança ao ritmo atual vs. seguindo a regra). Cruz + dica com o valor de cada série
+ * ao passar o rato; a legenda fica acima do gráfico.
+ */
+export function Linhas({ series, rotulos, altura = 220 }: { series: Serie[]; rotulos: string[]; altura?: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const n = rotulos.length;
+  const max = Math.max(...series.flatMap((s) => s.valores), 1);
+  const min = Math.min(0, ...series.flatMap((s) => s.valores));
+  const p = passo(max - min);
+  const topo = Math.ceil(max / p) * p, fundo = Math.floor(min / p) * p;
+  const linhas = Array.from({ length: Math.round((topo - fundo) / p) + 1 }, (_, i) => fundo + i * p);
+  const W = 1000;
+  const x = (i: number) => (n < 2 ? W / 2 : (i / (n - 1)) * W);
+  const y = (v: number) => ((topo - v) / (topo - fundo || 1)) * altura;
+  const marcas = n <= 13 ? rotulos.map((_, i) => i) : rotulos.map((_, i) => i).filter((i) => i % Math.ceil(n / 10) === 0 || i === n - 1);
+  return (
+    <div className="relative">
+      <div className="relative ml-14" style={{ height: altura }}>
+        {linhas.map((v) => (
+          <div key={v} className="pointer-events-none absolute inset-x-0 border-t border-border" style={{ top: y(v) }}>
+            <span className="tabular absolute -left-14 w-12 -translate-y-1/2 text-right text-[11px] text-ink-3">{eurC(v, true)}</span>
+          </div>
+        ))}
+        <svg viewBox={`0 0 ${W} ${altura}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible"
+          onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))))); }}
+          onPointerLeave={() => setHover(null)}>
+          {series.map((s) => (
+            <path key={s.id} d={s.valores.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join("")} fill="none" stroke={s.cor} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          ))}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={0} y2={altura} stroke="var(--color-ink-3)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="3 3" />}
+        </svg>
+        {hover !== null && series.map((s) => (
+          <span key={s.id} className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface" style={{ left: `${(x(hover) / W) * 100}%`, top: y(s.valores[hover]!), background: s.cor }} />
+        ))}
+        {hover !== null && (
+          <div role="tooltip" className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-lg"
+            style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > n / 2 ? "-108%" : "8%"})` }}>
+            <p className="mb-1 text-ink-3">{rotulos[hover]}</p>
+            {series.map((s) => (
+              <p key={s.id} className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5 text-ink-2"><span className="h-0.5 w-3 rounded" style={{ background: s.cor }} />{s.nome}</span>
+                <span className="tabular font-semibold">{eurC(s.valores[hover]!, true)}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="relative ml-14 h-5">
+        {marcas.map((i) => <span key={i} className="absolute top-1 -translate-x-1/2 whitespace-nowrap text-[11px] text-ink-3" style={{ left: `${(x(i) / W) * 100}%` }}>{rotulos[i]}</span>)}
+      </div>
     </div>
   );
 }

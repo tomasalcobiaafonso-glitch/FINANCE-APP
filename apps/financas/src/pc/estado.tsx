@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { CATEGORIAS_BASE, type Categoria } from "@fc/formato";
 import * as bd from "./db";
+import { classePadrao } from "./analise";
 
 interface Estado extends Omit<bd.Tudo, "categorias"> {
   pronto: boolean;
@@ -14,7 +15,7 @@ interface Estado extends Omit<bd.Tudo, "categorias"> {
 const Ctx = createContext<Estado | null>(null);
 export const useEstado = () => useContext(Ctx)!;
 
-const VAZIO: bd.Tudo = { pessoas: [], movimentos: [], faturas: [], categorias: [], ajustes: [], orcamentos: [], objetivos: [] };
+const VAZIO: bd.Tudo = { pessoas: [], movimentos: [], faturas: [], categorias: [], ajustes: [], orcamentos: [], objetivos: [], config: {} };
 
 export function EstadoProvider({ children }: { children: React.ReactNode }) {
   const [t, setT] = useState<bd.Tudo & { pronto: boolean }>({ ...VAZIO, pronto: false });
@@ -47,4 +48,19 @@ export const corPessoa = (p?: Pick<bd.PessoaPC, "cor"> | null) => `var(--color-s
 
 export function categoriaDe(porCodigo: Estado["porCodigo"], m: { categoria: { codigo: string; nome: string }; tipo: "despesa" | "receita" }) {
   return porCodigo.get(m.categoria.codigo) ?? { codigo: m.categoria.codigo, nome: m.categoria.nome, emoji: "📦", tipo: m.tipo, grupo: "pessoal", grupoNome: "Outras", escondida: false };
+}
+
+/** Ajudas para os indicadores: grupo e classe (essencial/supérflua) de cada categoria, fixas e dias sem gastos da visão. */
+export function useAnalise(visao: string) {
+  const { porCodigo, config, pessoas } = useEstado();
+  return useMemo(() => {
+    const grupoDe = (codigo: string) => porCodigo.get(codigo)?.grupo ?? "pessoal";
+    const classeDe = (codigo: string): bd.Classe => config.classes?.[codigo] ?? classePadrao(codigo, grupoDe(codigo));
+    const ps = visao === bd.JUNTOS ? pessoas : pessoas.filter((p) => p.id === visao);
+    return {
+      grupoDe, classeDe,
+      recorrentes: ps.flatMap((p) => (p.recorrentes ?? []).map((r) => ({ ...r, pessoaId: p.id }))),
+      semGastos: [...new Set(ps.flatMap((p) => p.diasSemGastos ?? []))],
+    };
+  }, [porCodigo, config, pessoas, visao]);
 }

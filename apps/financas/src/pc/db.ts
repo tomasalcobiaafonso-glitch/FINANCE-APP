@@ -4,7 +4,7 @@
  */
 import { openDB, type IDBPDatabase } from "idb";
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
-import { compararMovimentos, EXTENSAO, sha256Hex, type CategoriaPessoal, type Exportacao, type MimeFatura, type Movimento, type Resumo } from "@fc/formato";
+import { compararMovimentos, EXTENSAO, sha256Hex, type CategoriaPessoal, type Exportacao, type MimeFatura, type Movimento, type Recorrente, type Resumo } from "@fc/formato";
 import { agoraISO, novoId } from "@/comum/util";
 
 export const JUNTOS = "juntos";
@@ -20,6 +20,10 @@ export interface PessoaPC {
   importadoEm: string;
   exportadoEm: string;
   ficheiro: string;
+  /** Despesas e receitas fixas do telemóvel (substituídas a cada importação). */
+  recorrentes?: Recorrente[];
+  /** Dias marcados no telemóvel com "Hoje não gastei nada". */
+  diasSemGastos?: string[];
 }
 export type MovimentoPC = Movimento & { pessoaId: string };
 export interface FaturaPC { id: string; pessoaId: string; tipo: MimeFatura; nomeOriginal: string; tamanho: number; sha256: string; criadaEm: string; blob: Blob }
@@ -42,19 +46,41 @@ export const chaveOrcamento = (ambito: string, mes: string) => `${ambito}:${mes}
 
 let ligacao: Promise<IDBPDatabase> | null = null;
 export const db = () =>
-  (ligacao ??= openDB("financas-pc", 1, {
-    upgrade(d) {
-      d.createObjectStore("pessoas", { keyPath: "id" });
-      d.createObjectStore("movimentos", { keyPath: "id" }).createIndex("pessoa", "pessoaId");
-      d.createObjectStore("faturas", { keyPath: "id" }).createIndex("pessoa", "pessoaId");
-      d.createObjectStore("categorias", { keyPath: "chave" }).createIndex("pessoa", "pessoaId");
-      d.createObjectStore("ajustes", { keyPath: "codigo" });
-      d.createObjectStore("orcamentos", { keyPath: "chave" });
-      d.createObjectStore("objetivos", { keyPath: "id" });
+  (ligacao ??= openDB("financas-pc", 2, {
+    upgrade(d, antes) {
+      if (antes < 1) {
+        d.createObjectStore("pessoas", { keyPath: "id" });
+        d.createObjectStore("movimentos", { keyPath: "id" }).createIndex("pessoa", "pessoaId");
+        d.createObjectStore("faturas", { keyPath: "id" }).createIndex("pessoa", "pessoaId");
+        d.createObjectStore("categorias", { keyPath: "chave" }).createIndex("pessoa", "pessoaId");
+        d.createObjectStore("ajustes", { keyPath: "codigo" });
+        d.createObjectStore("orcamentos", { keyPath: "chave" });
+        d.createObjectStore("objetivos", { keyPath: "id" });
+      }
+      // v2: regras do simulador, classificação das categorias, etc.
+      if (antes < 2) d.createObjectStore("config", { keyPath: "chave" });
     },
   }));
 
-const STORES = ["pessoas", "movimentos", "faturas", "categorias", "ajustes", "orcamentos", "objetivos"] as const;
+const STORES = ["pessoas", "movimentos", "faturas", "categorias", "ajustes", "orcamentos", "objetivos", "config"] as const;
+
+/** Classe de uma categoria de despesa para os indicadores. */
+export type Classe = "essencial" | "superflua";
+export interface RegraBalde { id: string; nome: string; pct: number; tipo: "gastos" | "desejos" | "poupanca" | "emergencia" }
+/** Configuração do PC (loja "config"): tudo opcional, com valores por omissão em quem usa. */
+export interface ConfigPC {
+  /** Código da categoria → classe (sobrepõe-se à do grupo). */
+  classes?: Record<string, Classe>;
+  /** Regras do simulador (percentagens que somam 100). */
+  regras?: RegraBalde[];
+  simulador?: { rendimento?: number | null; poupancaInicial?: number; retorno?: number; mesesEmergencia?: number };
+}
+export interface LinhaConfig { chave: keyof ConfigPC; valor: unknown }
+
+export async function guardarConfig<K extends keyof ConfigPC>(chave: K, valor: ConfigPC[K] | undefined) {
+  const d = await db();
+  if (valor === undefined) await d.delete("config", chave); else await d.put("config", { chave, valor } satisfies LinhaConfig);
+}
 
 export interface Tudo {
   pessoas: PessoaPC[];
@@ -64,12 +90,13 @@ export interface Tudo {
   ajustes: AjusteCategoria[];
   orcamentos: Orcamento[];
   objetivos: Objetivo[];
+  config: ConfigPC;
 }
 
 export async function carregar(): Promise<Tudo> {
   const d = await db();
-  const [pessoas, movimentos, categorias, ajustes, orcamentos, objetivos] = await Promise.all([
-    d.getAll("pessoas"), d.getAll("movimentos"), d.getAll("categorias"), d.getAll("ajustes"), d.getAll("orcamentos"), d.getAll("objetivos"),
+  const [pessoas, movimentos, categorias, ajustes, orcamentos, objetivos, config] = await Promise.all([
+    d.getAll("pessoas"), d.getAll("movimentos"), d.getAll("categorias"), d.getAll("ajustes"), d.getAll("orcamentos"), d.getAll("objetivos"), d.getAll("config"),
   ]);
   const faturas: FaturaPCMeta[] = [];
   let c = await d.transaction("faturas").store.openCursor();
@@ -78,6 +105,7 @@ export async function carregar(): Promise<Tudo> {
     pessoas: (pessoas as PessoaPC[]).sort((a, b) => a.cor - b.cor),
     movimentos: (movimentos as MovimentoPC[]).sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm)),
     faturas, categorias: categorias as CategoriaPC[], ajustes: ajustes as AjusteCategoria[], orcamentos: orcamentos as Orcamento[], objetivos: objetivos as Objetivo[],
+    config: Object.fromEntries((config as LinhaConfig[]).map((c) => [c.chave, c.valor])) as ConfigPC,
   };
 }
 
@@ -129,6 +157,7 @@ export async function aplicar(e: Exportacao, nomeFicheiro: string) {
   const pessoa: PessoaPC = {
     id: pid, nome: e.dados.pessoa.nome, alcunha: existente?.alcunha ?? null, cor,
     importadoEm: agoraISO(), exportadoEm: e.manifesto.exportadoEm, ficheiro: nomeFicheiro,
+    recorrentes: e.dados.recorrentes ?? [], diasSemGastos: e.dados.diasSemGastos ?? [],
   };
   await st("pessoas").put(pessoa);
 
@@ -221,7 +250,8 @@ export async function criarBackup() {
     ficheiros[caminho] = [new Uint8Array(await f.blob.arrayBuffer()), { level: 0 }];
     faturas.push({ ...meta, ficheiro: caminho });
   }
-  const dados = { formato: FORMATO_BACKUP, versao: 1, criadoEm: agoraISO(), ...t, faturas };
+  const { config, ...resto } = t;
+  const dados = { formato: FORMATO_BACKUP, versao: 1, criadoEm: agoraISO(), ...resto, config: Object.entries(config).map(([chave, valor]) => ({ chave, valor })), faturas };
   ficheiros["backup.json"] = strToU8(JSON.stringify(dados, null, 1));
   const zip = zipSync(ficheiros, { level: 6 });
   return { zip, nome: `financas-pc-backup-${dados.criadoEm.slice(0, 10)}.zip` };
@@ -233,7 +263,7 @@ export async function restaurarBackup(bytes: Uint8Array) {
   const json = Object.keys(ficheiros).find((k) => k.endsWith("backup.json"));
   if (!json) throw new Error("Este ficheiro não é uma cópia de segurança do PC. (Para dados do telemóvel, use Importar.)");
   const raiz = json.slice(0, -"backup.json".length);
-  const b = JSON.parse(strFromU8(ficheiros[json]!)) as Tudo & { formato: string; versao: number; faturas: (FaturaPCMeta & { ficheiro: string })[] };
+  const b = JSON.parse(strFromU8(ficheiros[json]!)) as Omit<Tudo, "config"> & { formato: string; versao: number; faturas: (FaturaPCMeta & { ficheiro: string })[]; config?: LinhaConfig[] };
   if (b.formato !== FORMATO_BACKUP) throw new Error("Este ficheiro não é uma cópia de segurança do PC.");
   if (b.versao > 1) throw new Error("Esta cópia foi feita por uma versão mais recente da app. Atualize a página (Ctrl+F5).");
   const faturas: FaturaPC[] = [];
@@ -247,6 +277,8 @@ export async function restaurarBackup(bytes: Uint8Array) {
   for (const n of STORES) await tx.objectStore(n).clear();
   for (const n of ["pessoas", "movimentos", "categorias", "ajustes", "orcamentos", "objetivos"] as const) for (const x of b[n]) await tx.objectStore(n).put(x);
   for (const f of faturas) await tx.objectStore("faturas").put(f);
+  // Cópias antigas não têm configuração
+  for (const c of b.config ?? []) await tx.objectStore("config").put(c);
   await tx.done;
   return { pessoas: b.pessoas.length, movimentos: b.movimentos.length, faturas: faturas.length };
 }
