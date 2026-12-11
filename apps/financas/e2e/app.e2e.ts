@@ -1,0 +1,261 @@
+/**
+ * Teste de ponta a ponta: dois telemóveis (Android simulado) registam movimentos e exportam;
+ * o PC importa os dois ficheiros, mostra separadores por pessoa + Juntos, orçamentos e objetivos.
+ *
+ * Uso: pnpm build && pnpm e2e   (arranca o "vite preview" sozinho; SCREENSHOTS=pasta para guardar imagens)
+ */
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { strToU8, unzipSync, zipSync } from "fflate";
+import { chromium, devices, type Browser, type Page } from "playwright";
+
+const PORTA = 4179;
+const URL_BASE = `http://127.0.0.1:${PORTA}`;
+const TMP = mkdtempSync(join(tmpdir(), "fc-e2e-"));
+const FOTOS = process.env.SCREENSHOTS;
+
+let ok = 0;
+const falhas: string[] = [];
+function verificar(cond: unknown, nome: string, extra?: unknown) {
+  if (cond) { ok++; console.log(`  ✓ ${nome}`); }
+  else { falhas.push(nome); console.log(`  ✗ ${nome}`, extra ?? ""); }
+}
+const foto = async (p: Page, nome: string, inteira = true) => {
+  if (!FOTOS) return;
+  const css = await p.addStyleTag({ content: "[role=status]{display:none!important}" }); // sem avisos por cima
+  await p.screenshot({ path: join(FOTOS, `${nome}.png`), fullPage: inteira });
+  await css.evaluate((e) => (e as Element).remove());
+};
+const errosDe = (p: Page) => { const e: string[] = []; p.on("pageerror", (x) => e.push(x.message)); return e; };
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+async function telemovel(b: Browser, nome: string) {
+  const ctx = await b.newContext({ ...devices["Pixel 7"], locale: "pt-PT", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const erros = errosDe(p);
+  await p.goto(`${URL_BASE}/telemovel/`);
+  await p.getByLabel("Como se chama?").fill(nome);
+  await p.getByRole("button", { name: "Começar" }).click();
+  return { p, erros };
+}
+
+async function registar(p: Page, valor: string, loja: string, categoria: string, o: { receita?: boolean; fatura?: boolean; nota?: string } = {}) {
+  await p.getByTestId("fab").click();
+  if (o.receita) await p.getByRole("radio", { name: "Receita" }).click();
+  await p.getByLabel("Valor").fill(valor);
+  await p.getByLabel("Loja").fill(loja);
+  const botao = p.getByRole("button", { name: categoria, exact: true });
+  if (!(await botao.count())) { await p.getByRole("button", { name: /Todas/ }).click(); await p.getByLabel("Procurar categoria").fill(categoria); }
+  await p.getByRole("button", { name: categoria, exact: true }).first().click();
+  if (o.nota) { await p.getByRole("button", { name: /Adicionar nota/ }).click(); await p.getByLabel("Nota").fill(o.nota); }
+  if (o.fatura) await p.getByTestId("anexo").setInputFiles({ name: `fatura-${loja}.png`, mimeType: "image/png", buffer: PNG });
+  await p.getByRole("button", { name: "Guardar", exact: true }).click();
+  await p.getByRole("dialog").waitFor({ state: "detached" });
+}
+
+async function exportar(p: Page, ficheiro: string, todas = false) {
+  await p.getByRole("button", { name: "Exportar", exact: true }).click();
+  if (todas) await p.getByLabel(/Incluir todas as faturas/).check();
+  const [d] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: /Guardar no telemóvel/ }).click()]);
+  const destino = join(TMP, ficheiro);
+  await d.saveAs(destino);
+  await p.getByRole("button", { name: "Início" }).click();
+  return destino;
+}
+
+async function confirmarImportacao(p: Page) {
+  const c = p.getByTestId("confirmar-importacao");
+  await c.waitFor();
+  const texto = (await c.textContent()) ?? "";
+  await p.getByRole("button", { name: /^(Adicionar|Atualizar)$/ }).click();
+  await c.waitFor({ state: "detached" });
+  return texto;
+}
+
+async function main() {
+  const servidor = spawn("npx", ["vite", "preview", "--port", String(PORTA), "--strictPort", "--host", "127.0.0.1"], { stdio: "ignore" });
+  try {
+    for (let i = 0; i < 50; i++) { try { if ((await fetch(URL_BASE)).ok) break; } catch { /* ainda a arrancar */ } await new Promise((r) => setTimeout(r, 200)); }
+    const b = await chromium.launch();
+
+    console.log("Telemóvel 1 (Tomás)");
+    const t1 = await telemovel(b, "Tomás");
+    await registar(t1.p, "12,40", "Pingo Doce", "Supermercado", { fatura: true, nota: 'Jantar; "especial"\ncom amigos 🎉' });
+    await registar(t1.p, "60", "Galp", "Combustível");
+    await registar(t1.p, "1500", "Empresa", "Salário", { receita: true });
+    verificar((await t1.p.getByTestId("gasto-mes").textContent())?.includes("72,40"), "total do mês no telemóvel = 72,40 €");
+    verificar(await t1.p.getByText(/Ainda não exportou/).count(), "lembrete para exportar");
+    await foto(t1.p, "telemovel-inicio");
+    // Sem rede: a app abre a partir da cache do service worker e os dados continuam lá
+    await t1.p.evaluate(() => navigator.serviceWorker.ready);
+    await t1.p.context().setOffline(true);
+    await t1.p.reload();
+    verificar(await t1.p.getByTestId("gasto-mes").waitFor({ timeout: 5000 }).then(async () => (await t1.p.getByTestId("gasto-mes").textContent())?.includes("72,40"), () => false), "abre sem internet com os dados");
+    await t1.p.context().setOffline(false);
+    const zip1 = await exportar(t1.p, "tomas.zip");
+    verificar(!(await t1.p.getByText(/Ainda não exportou/).count()), "lembrete desaparece depois de exportar");
+
+    // O zip segue o formato documentado
+    const conteudo = unzipSync(new Uint8Array(readFileSync(zip1)));
+    verificar(["manifesto.json", "dados.json", "movimentos.csv"].every((f) => f in conteudo) && Object.keys(conteudo).some((f) => f.startsWith("faturas/")), "zip tem manifesto, dados, csv e faturas/");
+
+    console.log("Telemóvel 2 (Ana)");
+    const t2 = await telemovel(b, "Ana");
+    await registar(t2.p, "30", "Continente", "Supermercado");
+    await registar(t2.p, "8,50", "Padaria Lisboa", "Restaurantes");
+    await registar(t2.p, "900", "Empresa", "Salário", { receita: true });
+    const zip2 = await exportar(t2.p, "ana.zip");
+
+    console.log("PC");
+    const pc = await (await b.newContext({ viewport: { width: 1400, height: 900 }, locale: "pt-PT", acceptDownloads: true })).newPage();
+    const errosPC = errosDe(pc);
+    await pc.goto(`${URL_BASE}/pc/`);
+    verificar(await pc.getByText("Arraste o ficheiro para aqui").waitFor().then(() => true, () => false), "PC vazio mostra instruções");
+    await pc.getByTestId("importar-ficheiro").setInputFiles([zip1, zip2]);
+    const c1 = await confirmarImportacao(pc);
+    verificar(c1.includes("primeira vez") && c1.includes("Tomás"), "confirmação diz que é uma pessoa nova", c1);
+    await confirmarImportacao(pc);
+    await pc.getByRole("tab", { name: "Juntos" }).waitFor();
+    verificar((await pc.getByRole("tab").allTextContents()).join("|") === "Tomás|Ana|Juntos", "separadores Tomás, Ana e Juntos", await pc.getByRole("tab").allTextContents());
+    verificar((await pc.getByTestId("kpi-gasto").textContent())?.startsWith("110,90"), "Juntos: gasto = 110,90 €", await pc.getByTestId("kpi-gasto").textContent());
+    verificar((await pc.getByTestId("kpi-recebido").textContent()) === "2400,00 €" || (await pc.getByTestId("kpi-recebido").textContent())?.replace(/\s/g, "") === "2400,00€", "Juntos: recebido = 2400 €", await pc.getByTestId("kpi-recebido").textContent());
+    await foto(pc, "pc-resumo-juntos");
+    await pc.getByRole("tab", { name: "Ana" }).click();
+    verificar((await pc.getByTestId("kpi-gasto").textContent())?.startsWith("38,50"), "Ana: gasto = 38,50 €");
+
+    // Movimentos
+    await pc.getByRole("tab", { name: "Juntos" }).click();
+    await pc.getByRole("button", { name: "Movimentos" }).click();
+    verificar((await pc.getByTestId("linha-movimento").count()) === 6, "6 movimentos no Juntos");
+    await pc.getByLabel("Procurar").fill("especial");
+    verificar((await pc.getByTestId("linha-movimento").count()) === 1, "pesquisa pela nota com aspas e emoji");
+    await pc.getByLabel("Ver fatura").click();
+    await pc.getByRole("img", { name: /fatura-Pingo Doce/ }).waitFor();
+    verificar(true, "fatura abre no PC");
+    await pc.keyboard.press("Escape");
+    await pc.getByLabel("Procurar").fill("");
+
+    // Orçamento (Juntos)
+    await pc.getByRole("button", { name: "Orçamentos" }).click();
+    await pc.getByLabel("Categoria a adicionar").selectOption("supermercado");
+    await pc.getByRole("button", { name: "Adicionar", exact: true }).click();
+    await pc.getByLabel("Previsto para Supermercado").fill("40");
+    await pc.getByLabel("Previsto para Supermercado").press("Enter");
+    await pc.waitForTimeout(200);
+    const linhaOrc = (await pc.getByTestId("linha-orcamento").first().textContent()) ?? "";
+    verificar(linhaOrc.includes("Ultrapassado") || linhaOrc.includes("✕"), "orçamento de 40 € com 42,40 € gastos aparece ultrapassado", linhaOrc);
+    await foto(pc, "pc-orcamentos");
+
+    // Objetivo
+    await pc.getByRole("button", { name: "Objetivos" }).click();
+    await pc.getByRole("button", { name: "Novo objetivo" }).click();
+    await pc.getByLabel("Nome").fill("Férias");
+    await pc.getByLabel("Valor alvo").fill("2000");
+    await pc.getByLabel("Valor inicial").fill("150");
+    await pc.getByRole("button", { name: "Guardar" }).click();
+    await pc.getByLabel("Valor para Férias").fill("100");
+    await pc.getByRole("button", { name: "Juntar" }).click();
+    await pc.waitForTimeout(200);
+    verificar((await pc.getByTestId("objetivo-atual").textContent())?.startsWith("250,00"), "objetivo com 250 € juntos", await pc.getByTestId("objetivo-atual").textContent());
+    await foto(pc, "pc-objetivos");
+
+    // Reimportar depois de apagar um movimento no telemóvel
+    console.log("Reimportação");
+    await t2.p.getByTestId("movimento").filter({ hasText: "Padaria" }).click();
+    await t2.p.getByLabel("Apagar movimento").click();
+    await t2.p.waitForTimeout(300);
+    const zip2b = await exportar(t2.p, "ana-2.zip");
+    await pc.getByTestId("importar-ficheiro").setInputFiles(zip2b);
+    const c3 = await confirmarImportacao(pc);
+    verificar(/Apagados\s*$|1Apagados/.test(c3.replace(/\s+/g, "")) || c3.includes("foi apagado"), "confirmação mostra 1 apagado", c3);
+    await pc.getByRole("button", { name: "Resumo" }).click();
+    await pc.getByRole("tab", { name: "Juntos" }).click();
+    verificar((await pc.getByTestId("kpi-gasto").textContent())?.startsWith("102,40"), "Juntos atualizado: 102,40 €", await pc.getByTestId("kpi-gasto").textContent());
+    await pc.getByRole("button", { name: "Objetivos" }).click();
+    verificar((await pc.getByTestId("objetivo").count()) === 1, "objetivo mantém-se depois de reimportar");
+
+    // Ficheiros inválidos não alteram nada
+    console.log("Ficheiros inválidos");
+    await pc.getByTestId("importar-ficheiro").setInputFiles({ name: "mau.zip", mimeType: "application/zip", buffer: Buffer.from("isto não é um zip") });
+    await pc.getByRole("alert").waitFor();
+    verificar((await pc.getByRole("alert").textContent())?.includes("Nada foi alterado"), "zip inválido é rejeitado");
+    await pc.getByRole("button", { name: "Fechar", exact: true }).last().click();
+    const adulterado = unzipSync(new Uint8Array(readFileSync(zip1)));
+    adulterado["dados.json"] = strToU8(new TextDecoder().decode(adulterado["dados.json"]).replace("1240", "9999"));
+    const zipMau = join(TMP, "adulterado.zip");
+    writeFileSync(zipMau, zipSync(adulterado));
+    await pc.getByTestId("importar-ficheiro").setInputFiles(zipMau);
+    await pc.getByRole("alert").waitFor();
+    verificar((await pc.getByRole("alert").textContent())?.match(/danificado|impressão digital/i), "dados.json alterado é rejeitado", await pc.getByRole("alert").textContent());
+    await pc.getByRole("button", { name: "Fechar", exact: true }).last().click();
+
+    // Pasta descomprimida (como o Windows a deixa: com uma pasta à volta)
+    console.log("Pasta descomprimida");
+    const pasta = unzipSync(new Uint8Array(readFileSync(zip1)));
+    const dirReal = join(TMP, "financas-tomas");
+    for (const [caminho, bytes] of Object.entries(pasta)) {
+      const destino = join(dirReal, caminho);
+      mkdirSync(join(destino, ".."), { recursive: true });
+      writeFileSync(destino, bytes);
+    }
+    await pc.getByTestId("importar-pasta").setInputFiles(dirReal);
+    const c4 = await confirmarImportacao(pc);
+    verificar(c4.includes("Tomás") || c4.includes("Atualizar"), "importa a pasta descomprimida", c4);
+
+    // Cópia de segurança do PC
+    console.log("Cópia de segurança");
+    await pc.getByRole("button", { name: "Definições" }).click();
+    const [bk] = await Promise.all([pc.waitForEvent("download"), pc.getByRole("button", { name: /Criar cópia/ }).click()]);
+    const ficheiroBk = join(TMP, "backup.zip");
+    await bk.saveAs(ficheiroBk);
+    await pc.getByLabel("Confirmação").fill("APAGAR");
+    await pc.getByRole("button", { name: "Apagar tudo" }).click();
+    await pc.getByText("Arraste o ficheiro para aqui").waitFor();
+    verificar(true, "apagar tudo volta ao início");
+
+    // Restaurar a cópia num "PC novo"
+    const pc2 = await (await b.newContext({ viewport: { width: 1400, height: 900 }, locale: "pt-PT" })).newPage();
+    await pc2.goto(`${URL_BASE}/pc/#/x/definicoes`);
+    // Sem pessoas não há Definições: importa-se a Ana primeiro e depois restaura-se tudo
+    await pc2.getByTestId("importar-ficheiro").setInputFiles(zip2b);
+    await confirmarImportacao(pc2);
+    await pc2.getByRole("button", { name: "Definições" }).click();
+    pc2.once("dialog", (d) => void d.accept());
+    await pc2.getByTestId("restaurar-backup").setInputFiles(ficheiroBk);
+    await pc2.getByRole("tab", { name: "Juntos" }).waitFor();
+    await pc2.getByRole("button", { name: "Objetivos" }).click();
+    verificar((await pc2.getByTestId("objetivo").count()) === 1, "cópia restaura objetivos e as duas pessoas");
+
+    // Restaurar no telemóvel novo a partir do ficheiro exportado
+    console.log("Telemóvel novo");
+    const novo = await (await b.newContext({ ...devices["Pixel 7"], locale: "pt-PT" })).newPage();
+    await novo.goto(`${URL_BASE}/telemovel/`);
+    await novo.getByRole("button", { name: /Restaurar de um ficheiro$/ }).click();
+    await novo.getByTestId("restaurar").setInputFiles(zip1);
+    await novo.getByRole("button", { name: "Restaurar", exact: true }).click();
+    await novo.getByTestId("movimento").first().waitFor();
+    verificar((await novo.getByTestId("movimento").count()) === 3, "telemóvel novo recupera os 3 movimentos");
+
+    if (FOTOS) {
+      await t1.p.getByRole("button", { name: "Exportar", exact: true }).click();
+      await foto(t1.p, "telemovel-exportar", false);
+      await t1.p.getByTestId("fab").click();
+      await t1.p.getByLabel("Valor").fill("23,90");
+      await t1.p.getByLabel("Loja").fill("Lidl");
+      await t1.p.waitForTimeout(400);
+      await foto(t1.p, "telemovel-novo", false);
+    }
+
+    verificar(t1.erros.length + t2.erros.length + errosPC.length === 0, "sem erros de JavaScript", [...t1.erros, ...t2.erros, ...errosPC]);
+    await b.close();
+  } finally {
+    servidor.kill();
+  }
+  console.log(`\n${ok} verificações passaram, ${falhas.length} falharam${falhas.length ? `:\n - ${falhas.join("\n - ")}` : ""}`);
+  process.exit(falhas.length ? 1 : 0);
+}
+
+void main().catch((e) => { console.error(e); process.exit(1); });

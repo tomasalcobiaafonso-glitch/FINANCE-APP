@@ -1,0 +1,22 @@
+{
+  "name": "Finanças",
+  "short_name": "Finanças",
+  "description": "Registar despesas e guardar faturas",
+  "lang": "pt-PT",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f7f5",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "../icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nova despesa", "short_name": "Despesa", "url": "./?novo=1", "icons": [{ "src": "../icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Exportar", "url": "./?ecra=exportar", "icons": [{ "src": "../icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

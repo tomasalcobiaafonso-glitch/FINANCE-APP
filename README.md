@@ -1,73 +1,60 @@
 # Finanças Casal
 
-App privada para duas pessoas registarem e acompanharem o dinheiro da casa.
-**Não é um banco**: não faz pagamentos. Regista, organiza e mostra.
+App privada para duas pessoas registarem e acompanharem o dinheiro da casa — **sem servidor, sem contas, sem mensalidades**.
 
-* **Registo rápido**: botão **+** em qualquer ecrã → valor, loja (a categoria é sugerida), *Guardar*. "Guardar e outra", "Anular".
-* **Faturas**: fotografia ou PDF guardado como cópia digital, ligado ao movimento e pesquisável (sem leitura automática).
-* **Orçamentos** por mês com avisos aos 80 / 90 / 100 % (notificação no telemóvel) e **objetivos** com contribuições de um toque.
-* App **instalável no Android** (PWA) — sem lojas. Corre num computador de casa e só é acessível pela VPN **Tailscale**.
+* **No telemóvel (Android):** cada um tem a sua app. Regista despesas e receitas em segundos e guarda uma fotografia ou o PDF da fatura. Funciona sem internet. Os dados ficam só nesse telemóvel.
+* **No PC:** vê os números de cada um e dos dois juntos: resumo do mês, gráficos, orçamentos com alertas, objetivos de poupança e todas as faturas.
+* **Passar os dados:** no telemóvel, botão **Exportar** → um ficheiro `.zip` → email para si próprio → arrastar para o PC.
 
 <p>
-  <img src="docs/img/app-inicio.png" width="240" alt="Início">
-  <img src="docs/img/app-novo-movimento.png" width="240" alt="Novo movimento">
-  <img src="docs/img/app-objetivos.png" width="240" alt="Objetivos">
+  <img src="docs/img/telemovel-inicio.png" width="200" alt="Telemóvel — início">
+  <img src="docs/img/telemovel-novo.png" width="200" alt="Telemóvel — novo movimento">
+  <img src="docs/img/telemovel-exportar.png" width="200" alt="Telemóvel — exportar">
 </p>
+<p><img src="docs/img/pc-resumo-juntos.png" width="640" alt="PC — resumo dos dois"></p>
 
-## Instalar em casa
+👉 **Como instalar e usar: [docs/guia.md](docs/guia.md)** (passo a passo, sem termos técnicos).
 
-Guia completo: **[docs/08-instalacao-casa.md](docs/08-instalacao-casa.md)**. Em resumo:
+## O que faz
 
-```bash
-git clone … financas-casal && cd financas-casal
-./scripts/instalar.sh          # cria .env com segredos, constrói e arranca (Docker)
-tailscale serve --bg 3000      # HTTPS dentro da VPN → https://<computador>.<tailnet>.ts.net
+| Telemóvel | PC |
+|---|---|
+| Registo rápido: valor → loja → **Guardar** (a categoria é sugerida e aprende com o uso) | Separadores: um por pessoa + **Juntos** (criado automaticamente) |
+| Várias faturas por movimento (câmara ou ficheiro), visualizador | Resumo do mês: gasto, recebido, poupança, taxa de poupança, comparação com o mês anterior |
+| Pesquisa, filtros, total do mês e por categoria | Gráfico de 12 meses (empilhado por pessoa), categorias e lojas onde se gasta mais |
+| Editar, apagar (arrastar para o lado) e **Anular** | Movimentos: pesquisa, filtros, faturas, exportar para Excel (CSV) |
+| Categorias próprias (ex.: "Ginásio 🏋️") | **Orçamentos** por mês (da casa ou de cada um), alertas aos 80/90/100 %, copiar do mês anterior, sugestão pela média |
+| **Exportar** (partilhar por Gmail, ou guardar) e lembrete se passar uma semana | **Objetivos** com contribuições de cada um, valor mensal necessário e data prevista |
+| **Restaurar** num telemóvel novo a partir do último ficheiro | Personalizar nomes, cores e categorias; cópia de segurança do PC |
+
+## Como funciona por dentro
+
+```
+apps/financas          a app (Vite + React + Tailwind), três páginas estáticas:
+  index.html           página inicial com as duas ligações
+  telemovel/           app do telemóvel (PWA instalável, funciona offline, dados em IndexedDB)
+  pc/                  app do PC (dados em IndexedDB do browser do PC)
+  e2e/app.e2e.ts       teste de ponta a ponta (2 telemóveis emulados + PC)
+packages/formato       o ficheiro de exportação: criar, ler e validar o .zip (+ testes)
+packages/domain        regras partilhadas: sugestão de categoria, orçamentos, objetivos
+docs/formato-exportacao.md   especificação do .zip (versão 1)
 ```
 
-No Android: Tailscale ligado → Chrome → endereço acima → ⋮ → **Instalar app**.
-A primeira pessoa cria a conta em */registar*; a segunda recebe um convite (Definições). O registo fecha depois da primeira conta.
-
-## Estrutura
-
-```
-financas-casal/
-├── apps/
-│   ├── api/                 NestJS — REST /api/v1 (auth + 2FA, movimentos, faturas em disco, orçamentos, objetivos, Web Push)
-│   │   └── test/            e2e.smoke.ts · e2e.fase1.ts · fixtures
-│   └── web/                 Next.js 15 (PWA): manifest, service worker, ecrãs móveis; e2e/ Playwright num Pixel emulado
-├── packages/
-│   ├── domain/              regras de negócio puras (Vitest)
-│   └── db/                  Prisma schema, migrações (com RLS), seed de demonstração
-├── infra/                   Dockerfiles, migrate.sh, backup.sh, role SQL da aplicação (sem BYPASSRLS)
-├── scripts/                 instalar.sh · start-api-test.sh
-├── docker-compose.yml       db + migrate + api + web + backup
-└── docs/
-```
+* **Não há servidor.** O site é só ficheiros estáticos (publicados de graça no GitHub Pages). Nenhum dado financeiro sai dos vossos aparelhos, a não ser o `.zip` que vocês próprios enviam por email.
+* **O ficheiro de exportação é normalizado** ([especificação](docs/formato-exportacao.md)): valores em cêntimos, datas `AAAA-MM-DD`, identificadores únicos, impressões digitais SHA-256 de tudo. O PC verifica o ficheiro inteiro antes de importar — se algo estiver danificado ou incompleto, **nada** é importado. Os testes fazem a ida e volta com acentos, emojis, aspas, `;`, quebras de linha, 1 cêntimo, 29 de fevereiro, etc.
+* Cada exportação leva **todos** os movimentos dessa pessoa (o PC substitui os dela — apagados no telemóvel também saem do PC) e **só as faturas novas** (o ficheiro fica pequeno).
 
 ## Desenvolvimento
 
+Requer Node 22 e pnpm 10.
+
 ```bash
 pnpm install
-# PostgreSQL 16 local (ou: docker compose up -d db)
-export SETUP_DATABASE_URL=postgresql://fc:fc@localhost:5432/financas APP_DATABASE_URL=postgresql://fc_app:fc_app@localhost:5432/financas
-DATABASE_URL=$SETUP_DATABASE_URL pnpm --filter @fc/db exec prisma migrate deploy
-DATABASE_URL=$SETUP_DATABASE_URL pnpm --filter @fc/db seed      # casal demo: tomas@example.pt / parceira@example.pt — Password!123
-psql "$SETUP_DATABASE_URL" -f infra/db-app-role.sql
-
-pnpm --filter @fc/api build && MAIL_OUTBOX_DIR=.outbox scripts/start-api-test.sh     # API em :4000
-AUTH_SECRET=dev-web API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/web dev   # app em :3000
+pnpm dev          # http://127.0.0.1:5173  (telemóvel em /telemovel/, PC em /pc/)
+pnpm test         # testes do formato e do domínio
+pnpm typecheck
+pnpm build        # → apps/financas/dist (site estático)
+pnpm e2e          # depois do build: Playwright, 2 telemóveis Android emulados + PC
 ```
 
-## Testes
-
-```bash
-pnpm --filter @fc/domain test                                              # unitários do domínio
-API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/api e2e:smoke       # RLS, permissões, orçamentos
-API_URL=http://localhost:4000/api/v1 MAIL_OUTBOX_DIR=.outbox pnpm --filter @fc/api e2e:fase1   # auth, 2FA, faturas, alertas, push
-WEB_URL=http://localhost:3000 MAIL_OUTBOX_DIR=.outbox pnpm --filter @fc/web e2e                # a app num telemóvel emulado
-```
-
-A CI (`.github/workflows/ci.yml`) corre tudo isto e constrói as imagens Docker.
-
-> Os documentos `docs/01`–`07` descrevem o desenho original, mais amplo (Azure, app nativa, OCR, acertos, património).
-> A versão instalada é a simplificada descrita acima; as tabelas e APIs dessas funcionalidades continuam na base de dados, mas sem ecrãs.
+`SCREENSHOTS=pasta pnpm e2e` guarda capturas de ecrã. Para mudar o formato do ficheiro, siga a regra no topo da [especificação](docs/formato-exportacao.md) (subir `VERSAO_FORMATO`).

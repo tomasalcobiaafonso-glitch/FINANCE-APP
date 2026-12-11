@@ -6,76 +6,23 @@ on:
 
 concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
 
-env:
-  NO_PROXY: localhost,127.0.0.1
-
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env: { POSTGRES_USER: fc, POSTGRES_PASSWORD: fc, POSTGRES_DB: financas }
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
-    env:
-      DATABASE_URL: postgresql://fc:fc@localhost:5432/financas
-      SETUP_DATABASE_URL: postgresql://fc:fc@localhost:5432/financas
-      APP_DATABASE_URL: postgresql://fc_app:fc_app@localhost:5432/financas
-      MAIL_OUTBOX_DIR: ${{ github.workspace }}/.outbox
-      DOCUMENTS_DIR: ${{ github.workspace }}/.documentos
-      API_LOG: /tmp/api.log
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @fc/db exec prisma generate
 
-      - name: Domínio — testes unitários
-        run: pnpm --filter @fc/domain test
-      - name: Typecheck (domínio, API, Web)
-        run: pnpm -r --filter "./packages/*" --filter "./apps/*" typecheck
-
-      - name: Migrações + seed + role da aplicação (sem BYPASSRLS)
+      - name: Testes (domínio + formato de exportação)
+        run: pnpm test
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+      - name: E2E — 2 telemóveis Android emulados + PC
         run: |
-          pnpm --filter @fc/db exec prisma migrate deploy
-          pnpm --filter @fc/db seed
-          psql "$SETUP_DATABASE_URL" -f infra/db-app-role.sql
-
-      - name: API — build e arranque
-        run: |
-          mkdir -p "$MAIL_OUTBOX_DIR"
-          pnpm --filter @fc/api build
-          scripts/start-api-test.sh
-
-      - name: E2E API — smoke (RLS, permissões, orçamentos)
-        run: API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/api e2e:smoke
-      - name: E2E API — fase 1 (auth, 2FA, refresh, faturas, alertas, push)
-        run: API_URL=http://localhost:4000/api/v1 pnpm --filter @fc/api e2e:fase1
-
-      - name: App (PWA) — build + E2E Playwright num telemóvel emulado
-        run: |
-          ACCESS_TOKEN_TTL=5s scripts/start-api-test.sh   # tokens de 5s: a app só passa se o middleware renovar
-          pnpm --filter @fc/web exec playwright install --with-deps chromium
-          pnpm --filter @fc/web build
-          cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
-          cp -r apps/web/public apps/web/.next/standalone/apps/web/public
-          (cd apps/web/.next/standalone && AUTH_SECRET=ci-web-secret AUTH_TRUST_HOST=true API_URL=http://localhost:4000/api/v1 PORT=3000 HOSTNAME=127.0.0.1 nohup node apps/web/server.js > /tmp/web.log 2>&1 &)
-          npx wait-on -t 60000 http://localhost:3000/login
-          WEB_URL=http://localhost:3000 pnpm --filter @fc/web e2e
-
-      - name: Logs em caso de falha
-        if: failure()
-        run: tail -n 200 /tmp/api.log /tmp/web.log || true
-
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Construir as imagens da instalação em casa
-        run: |
-          printf 'APP_URL=https://ci.ts.net\nDB_ADMIN_PASSWORD=x\nDB_APP_PASSWORD=y\nAPI_AUTH_SECRET=z\nWEB_AUTH_SECRET=w\nFIELD_ENCRYPTION_KEY=v\n' > .env
-          docker compose config --quiet
-          docker compose build
+          pnpm --filter @fc/financas exec playwright install --with-deps chromium
+          pnpm e2e

@@ -1,13 +1,6 @@
 node_modules
 dist
-.next
-.env
-.env.*
-!.env.example
 coverage
 *.log
 *.tsbuildinfo
-next-env.d.ts
-backups/
-data/
-.outbox/
+.turbo
