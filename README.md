@@ -30,6 +30,14 @@ App privada para duas pessoas registarem e acompanharem o dinheiro da casa — *
 | Categorias próprias (ex.: "Ginásio 🏋️") | **Orçamentos** por mês (da casa ou de cada um), alertas aos 80/90/100 %, copiar do mês anterior, sugestão pela média |
 | **Exportar** (partilhar por Gmail, ou guardar) e lembrete se passar uma semana | **Objetivos** com contribuições de cada um, valor mensal necessário e data prevista |
 | **Restaurar** num telemóvel novo a partir do último ficheiro | Personalizar nomes, cores e categorias; cópia de segurança do PC |
+| **Ler o QR da fatura** (câmara ou fotografia): valor, data e loja preenchidos | Logótipos das lojas nos movimentos e gráficos |
+| **Despesas e receitas fixas**: lembra no dia, regista com um toque (ou outro valor) | |
+| **Pintinho dos dias seguidos** 🐥, "Hoje não gastei nada" e festas nos marcos | |
+| **Festa do Payday** 🤑 sempre que regista o ordenado | |
+| Indicadores do mês: por dia, previsão, dias até ao ordenado, compras, poupança | |
+| **Personalizar** (nos dois): tema claro/escuro, cor, imagem de fundo, estilo dos emojis, animações, cantos, tamanho do texto, logótipos | |
+
+Créditos: emojis [Fluent](https://github.com/microsoft/fluentui-emoji) (MIT), [Noto](https://github.com/googlefonts/noto-emoji) (Apache 2.0) e [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0); logótipos [Simple Icons](https://simpleicons.org) (CC0) e [Arcticons](https://github.com/Arcticons-Team/Arcticons) (CC BY-SA 4.0). As marcas pertencem aos respetivos donos. Tudo vai embutido na app: nada é pedido à internet.
 
 ## Como funciona por dentro
 

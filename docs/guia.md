@@ -23,7 +23,7 @@ Guardem este endereço. **Não o mudem depois**: os dados ficam associados ao en
 
 ## 2. No telemóvel de cada um (Android)
 
-1. Abra no **Chrome**: `https://<…>.github.io/financas/telemovel/`
+1. Abra no **Chrome**: https://tomasalcobiaafonso-glitch.github.io/FINANCE-APP/telemovel/
 2. Menu **⋮ → Instalar app** (ou "Adicionar ao ecrã principal").
 3. Abra a app pelo ícone, escreva o seu nome e **Começar**.
 
@@ -34,9 +34,19 @@ Use **Fotografar fatura** ou 📎 para guardar a fatura. Para corrigir, toque no
 
 Atalho: carregue sem largar no ícone da app → **Nova despesa**.
 
+**QR da fatura:** no registo, toque em **QR** e aponte a câmara para o quadrado no fim do talão: o valor e a data ficam preenchidos. Também funciona com a fotografia da fatura. O QR não traz o nome da loja (só o NIF): escreva-o da primeira vez e a app passa a sabê-lo.
+
+**Despesas e receitas fixas** (renda, ordenado, ginásio…): em **Mais → Despesas e receitas fixas → Nova**, ou ligue **Repetir todos os meses** ao registar. No dia certo aparece no início *"Renda 750 € — registar?"*: **Registar** (um toque), **Outro valor** ou **Este mês não**.
+
+**Pintinho dos dias seguidos 🐥:** cada dia com pelo menos um registo conta. Se não gastou nada, toque em **Hoje não gastei nada**. Há festa aos 3, 7, 14, 30, 50, 100… dias. Pode desligá-lo em Personalizar.
+
+**Payday 🤑:** sempre que regista o ordenado (categoria *Salário*) há festa no ecrã. Para ver como é: **Mais → Personalizar → Experimentar a festa do Payday**.
+
+**Personalizar** (em **Mais**, e no PC no menu do lado): tema claro ou escuro, cor, imagem de fundo (fica só nesse aparelho), estilo dos emojis, animações (exageradas, normais ou poucas), cantos, tamanho do texto e logótipos das lojas.
+
 ## 3. No PC
 
-Abra no Chrome (ou Edge): `https://<…>.github.io/financas/pc/` — e guarde nos favoritos.
+Abra no Chrome (ou Edge): https://tomasalcobiaafonso-glitch.github.io/FINANCE-APP/pc/ — e guarde nos favoritos.
 
 ## 4. Passar os dados do telemóvel para o PC
 

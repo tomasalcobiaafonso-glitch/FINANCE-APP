@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Emoji } from "@/comum/emoji";
 import { goalProgress } from "@fc/domain";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Sheet } from "@/comum/sheet";
@@ -24,7 +25,7 @@ export function Objetivos() {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <p className="text-sm text-ink-3">{visao === JUNTOS ? "Objetivos da casa e de cada um." : `Objetivos de ${donoNome(visao)} e os da casa.`}</p>
-        <button onClick={() => setEditar("novo")} className="flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white"><Plus className="size-4" /> Novo objetivo</button>
+        <button onClick={() => setEditar("novo")} className="flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand"><Plus className="size-4" /> Novo objetivo</button>
       </div>
       {visiveis.length ? (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -74,7 +75,7 @@ function CartaoObjetivo({ o, donoNome, onEditar }: { o: Objetivo; donoNome: stri
     <article className={cn("rounded-2xl bg-surface p-5", o.concluidoEm && "opacity-80")} data-testid="objetivo">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold">{o.emoji} {o.nome}</h3>
+          <h3 className="text-base font-semibold"><Emoji e={o.emoji} /> {o.nome}</h3>
           <p className="text-xs text-ink-3">{donoNome}{o.prazo ? ` · até ${dataCurta(o.prazo)}` : ""}{o.concluidoEm ? " · ✓ alcançado" : ""}</p>
         </div>
         <button onClick={onEditar} aria-label={`Editar ${o.nome}`} className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink"><Pencil className="size-4" /></button>
@@ -102,7 +103,7 @@ function CartaoObjetivo({ o, donoNome, onEditar }: { o: Objetivo; donoNome: stri
             {pessoas.map((p) => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}
           </select>
         )}
-        <button onClick={() => contribuir(1)} disabled={!(v > 0)} className="h-9 rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-40">Juntar</button>
+        <button onClick={() => contribuir(1)} disabled={!(v > 0)} className="h-9 rounded-lg bg-brand px-3 text-sm font-semibold text-on-brand disabled:opacity-40">Juntar</button>
         <button onClick={() => contribuir(-1)} disabled={!(v > 0) || v > atual} className="h-9 rounded-lg px-3 text-sm text-ink-2 hover:bg-surface-2 disabled:opacity-40">Retirar</button>
       </div>
 
@@ -158,7 +159,7 @@ function FormObjetivo({ o, donoInicial, pessoas, onFim }: { o: Objetivo | null; 
   return (
     <form onSubmit={guardar} className="space-y-4 text-sm">
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Ícone">
-        {EMOJIS.map((e) => <button type="button" key={e} role="radio" aria-checked={emoji === e} onClick={() => setEmoji(e)} className={cn("grid size-10 place-items-center rounded-xl text-xl", emoji === e ? "bg-brand-soft ring-2 ring-brand" : "bg-surface-2")}>{e}</button>)}
+        {EMOJIS.map((e) => <button type="button" key={e} role="radio" aria-checked={emoji === e} onClick={() => setEmoji(e)} className={cn("grid size-10 place-items-center rounded-xl text-xl", emoji === e ? "bg-brand-soft ring-2 ring-brand" : "bg-surface-2")}><Emoji e={e} /></button>)}
       </div>
       <label className="block space-y-1"><span className="font-medium">Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} autoFocus className={campo} placeholder="Férias em agosto" /></label>
       <div className="grid grid-cols-2 gap-3">
@@ -175,7 +176,7 @@ function FormObjetivo({ o, donoInicial, pessoas, onFim }: { o: Objetivo | null; 
       <div className="flex gap-2 pt-2">
         {o && <button type="button" onClick={apagar} aria-label="Apagar objetivo" className="grid size-11 place-items-center rounded-xl bg-surface-2 text-negative"><Trash2 className="size-4" /></button>}
         <button type="button" onClick={onFim} className="h-11 flex-1 rounded-xl bg-surface-2 font-medium">Cancelar</button>
-        <button disabled={!valido} className="h-11 flex-1 rounded-xl bg-brand font-semibold text-white disabled:opacity-40">Guardar</button>
+        <button disabled={!valido} className="h-11 flex-1 rounded-xl bg-brand font-semibold text-on-brand disabled:opacity-40">Guardar</button>
       </div>
     </form>
   );

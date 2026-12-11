@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { emojis } from "./build/emojis";
+import { logos } from "./build/logos";
 
 /**
  * Service worker da app do telemóvel: guarda TODOS os ficheiros da app para funcionar sem internet
@@ -21,6 +23,7 @@ function serviceWorker(): Plugin {
         files.add(nome);
         if (c.type === "chunk") {
           c.imports.forEach(visitar);
+          c.dynamicImports.forEach(visitar); // estilos de emoji, carregados só quando escolhidos
           c.viteMetadata?.importedCss.forEach((f) => files.add(f));
           c.viteMetadata?.importedAssets.forEach((f) => files.add(f));
         }
@@ -39,7 +42,7 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   // Caminhos relativos: funciona em qualquer endereço (GitHub Pages em /<repositório>/, disco local…)
   base: "./",
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), emojis(__dirname), logos(), serviceWorker()],
   resolve: { alias: { "@": resolve(__dirname, "src") } },
   build: {
     target: "es2022",

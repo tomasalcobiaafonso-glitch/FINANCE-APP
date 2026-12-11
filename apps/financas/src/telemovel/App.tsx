@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Home, Plus, Receipt, Search, Send, Settings, TriangleAlert, X } from "lucide-react";
+import { Emoji } from "@/comum/emoji";
+import { ChevronLeft, ChevronRight, Home, Palette, Plus, Receipt, Search, Send, Settings, TriangleAlert, X } from "lucide-react";
+import { Sheet } from "@/comum/sheet";
+import { PainelPersonalizacao } from "@/comum/personalizar";
+import { mudarPreferencias, usePreferencias } from "@/comum/preferencias";
 import { useToast } from "@/comum/toast";
 import { cn, diaLocal, eurC, mesDe, mudarMes, nomeMes, pesquisavel } from "@/comum/util";
 import { categoriaDe, useEstado } from "./estado";
@@ -8,6 +12,8 @@ import { ListaMovimentos } from "./lista";
 import { EcraFaturas } from "./faturas";
 import { diasDesde, EcraExportar, Restaurar } from "./exportar";
 import * as bd from "./db";
+import { FixasPorTratar, GerirFixas, Indicadores, Pintinho } from "./extras";
+import { lancarPayday } from "@/comum/festa";
 
 type Ecra = "inicio" | "faturas" | "exportar" | "definicoes";
 const ECRAS: Ecra[] = ["inicio", "faturas", "exportar", "definicoes"];
@@ -44,7 +50,7 @@ export function App() {
           <Item id="faturas" icone={Receipt} nome="Faturas" />
           <div className="flex flex-1 justify-center">
             <button onClick={() => abrir()} aria-label="Novo movimento" data-testid="fab"
-              className="-mt-6 grid size-14 place-items-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 active:scale-95">
+              className="-mt-6 grid size-14 place-items-center rounded-full bg-brand text-on-brand shadow-lg shadow-brand/30 active:scale-95">
               <Plus className="size-7" />
             </button>
           </div>
@@ -93,7 +99,7 @@ function BoasVindas() {
         <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} autoFocus autoComplete="given-name"
           className="h-12 w-full rounded-xl border border-border bg-surface px-4" placeholder="O seu nome" />
         <p className="text-xs text-ink-3">Aparece no PC para distinguir os vossos dados.</p>
-        <button disabled={!nome.trim()} className="h-12 w-full rounded-xl bg-brand font-semibold text-white disabled:opacity-50">Começar</button>
+        <button disabled={!nome.trim()} className="h-12 w-full rounded-xl bg-brand font-semibold text-on-brand disabled:opacity-50">Começar</button>
       </form>
       {restaurar ? <Restaurar compacto /> : <button onClick={() => setRestaurar(true)} className="text-sm text-ink-2 underline underline-offset-2">Já usava a app? Restaurar de um ficheiro</button>}
     </main>
@@ -143,7 +149,7 @@ function Inicio({ irExportar }: { irExportar: () => void }) {
   return (
     <div className="space-y-5">
       <header className="flex items-center justify-between">
-        <p className="text-sm text-ink-3">Olá, {pessoa!.nome}</p>
+        <p className="sobre-fundo text-sm text-ink-3">Olá, {pessoa!.nome}</p>
         <button onClick={() => setAProcurar((x) => !x)} aria-label="Pesquisar" className="grid size-10 place-items-center rounded-full bg-surface">
           {aProcurar ? <X className="size-5" /> : <Search className="size-5" />}
         </button>
@@ -160,6 +166,9 @@ function Inicio({ irExportar }: { irExportar: () => void }) {
           <span><b>{ultimaExportacao ? `Já não exporta há ${dias} dias.` : "Ainda não exportou."}</b> <span className="text-ink-2">Toque para enviar os dados para o PC.</span></span>
         </button>
       )}
+
+      {!procura && <FixasPorTratar />}
+      {!procura && <Pintinho />}
 
       {!procura && (
         <section className="rounded-2xl bg-surface p-4">
@@ -183,7 +192,7 @@ function Inicio({ irExportar }: { irExportar: () => void }) {
                   <li key={codigo}>
                     <button onClick={() => setCategoria(ativo ? null : codigo)} aria-pressed={ativo} className={cn("w-full rounded-lg px-1 py-0.5 text-left text-sm", ativo && "bg-brand-soft")}>
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate">{c?.emoji ?? "📦"} {c?.nome ?? codigo}</span>
+                        <span className="truncate"><Emoji e={c?.emoji ?? "📦"} /> {c?.nome ?? codigo}</span>
                         <span className="tabular shrink-0 text-ink-2">{eurC(total)}</span>
                       </span>
                       <span className="mt-1 block h-1.5 rounded-full bg-surface-2">
@@ -197,6 +206,8 @@ function Inicio({ irExportar }: { irExportar: () => void }) {
           )}
         </section>
       )}
+
+      {!procura && mes === mesAtual && <Indicadores />}
 
       <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Filtrar">
         {(["todos", "despesa", "receita"] as Filtro[]).map((f) => (
@@ -223,13 +234,31 @@ function Definicoes() {
   const [nome, setNome] = useState(pessoa!.nome);
   const [espaco, setEspaco] = useState<{ usado: number; persistente: boolean } | null>(null);
   const pessoais = categorias.filter((c) => c.codigo.startsWith("pessoal-"));
+  const [personalizar, setPersonalizar] = useState(false);
+  const pref = usePreferencias();
   useEffect(() => {
     void Promise.all([navigator.storage?.estimate?.(), navigator.storage?.persisted?.()]).then(([e, p]) => setEspaco({ usado: e?.usage ?? 0, persistente: !!p }));
   }, []);
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold">Mais</h1>
+      <h1 className="sobre-fundo text-2xl font-semibold">Mais</h1>
+      <button onClick={() => setPersonalizar(true)} className="flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left">
+        <span className="grid size-10 place-items-center rounded-xl bg-brand text-on-brand"><Palette className="size-5" /></span>
+        <span className="flex-1"><b className="block text-sm font-semibold">Personalizar</b><span className="text-xs text-ink-3">Tema, cores, imagem de fundo, emojis, animações</span></span>
+        <ChevronRight className="size-5 text-ink-3" />
+      </button>
+      <Sheet open={personalizar} onClose={() => setPersonalizar(false)} title="Personalizar">
+        <PainelPersonalizacao extra={
+          <label className="flex items-center justify-between text-sm"><span><b className="font-semibold">Pintinho dos dias seguidos</b> <Emoji e="🐥" /></span>
+            <input type="checkbox" checked={pref.mascote} onChange={(e) => mudarPreferencias({ mascote: e.target.checked })} className="size-5 accent-brand" /></label>
+        } fim={
+          <button type="button" onClick={() => { setPersonalizar(false); setTimeout(() => lancarPayday(195000), 250); }} className="h-11 w-full rounded-xl bg-[linear-gradient(90deg,#f5b301,#22c55e)] text-sm font-bold text-[#1a1a1a]">
+            Experimentar a festa do Payday 🤑
+          </button>
+        } />
+      </Sheet>
+      <GerirFixas />
       <form className="space-y-2 rounded-2xl bg-surface p-4" onSubmit={async (e) => {
         e.preventDefault();
         if (!nome.trim() || nome.trim() === pessoa!.nome) return;
@@ -238,7 +267,7 @@ function Definicoes() {
         <label htmlFor="n" className="text-sm font-medium">O seu nome</label>
         <div className="flex gap-2">
           <input id="n" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-bg px-3" />
-          <button disabled={!nome.trim() || nome.trim() === pessoa!.nome} className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white disabled:opacity-40">Guardar</button>
+          <button disabled={!nome.trim() || nome.trim() === pessoa!.nome} className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand disabled:opacity-40">Guardar</button>
         </div>
       </form>
 
@@ -248,7 +277,7 @@ function Definicoes() {
           <ul className="mt-2 divide-y divide-border">
             {pessoais.map((c) => (
               <li key={c.codigo} className="flex items-center gap-2 py-2">
-                <span className="text-xl">{c.emoji}</span>
+                <span className="text-xl"><Emoji e={c.emoji} /></span>
                 <input defaultValue={c.nome} maxLength={60} aria-label={`Nome da categoria ${c.nome}`} className="h-9 min-w-0 flex-1 rounded-lg bg-transparent px-2 focus:bg-surface-2"
                   onBlur={async (e) => {
                     const v = e.target.value.trim();

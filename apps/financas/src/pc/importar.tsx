@@ -152,7 +152,7 @@ export function ImportarProvider({ children, onImportado }: { children: React.Re
             {analise.a.faturasEmFalta > 0 && <Aviso>Faltam {analise.a.faturasEmFalta} fatura{analise.a.faturasEmFalta > 1 ? "s" : ""} (não vieram no ficheiro e não estão neste PC). No telemóvel, em Exportar, ligue <b>Incluir todas as faturas</b> e exporte de novo.</Aviso>}
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button onClick={() => setAnalise(null)} className="h-11 rounded-xl bg-surface-2 font-medium">Cancelar</button>
-              <button onClick={confirmar} className="h-11 rounded-xl bg-brand font-semibold text-white">{analise.a.pessoaNova ? "Adicionar" : "Atualizar"}</button>
+              <button onClick={confirmar} className="h-11 rounded-xl bg-brand font-semibold text-on-brand">{analise.a.pessoaNova ? "Adicionar" : "Atualizar"}</button>
             </div>
           </div>
         )}

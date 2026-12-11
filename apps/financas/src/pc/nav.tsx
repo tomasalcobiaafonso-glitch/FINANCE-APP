@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-export type Secao = "resumo" | "movimentos" | "orcamentos" | "objetivos" | "faturas" | "definicoes";
+export type Secao = "resumo" | "movimentos" | "orcamentos" | "objetivos" | "faturas" | "personalizar" | "definicoes";
 export interface FiltroMovimentos { mes?: string; categoria?: string; loja?: string }
 
 export interface Nav {

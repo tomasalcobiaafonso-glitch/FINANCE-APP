@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FolderOpen, Goal, LayoutDashboard, List, PiggyBank, Receipt, Settings, Upload, Users } from "lucide-react";
+import { FolderOpen, Goal, LayoutDashboard, List, Palette, PiggyBank, Receipt, Settings, Upload, Users } from "lucide-react";
+import { PainelPersonalizacao } from "@/comum/personalizar";
 import { cn, diaLocal, mesDe } from "@/comum/util";
 import { corPessoa, useEstado } from "./estado";
 import { JUNTOS, nomeDe } from "./db";
@@ -18,6 +19,7 @@ const SECOES: { id: Secao; nome: string; icone: typeof List }[] = [
   { id: "orcamentos", nome: "Orçamentos", icone: PiggyBank },
   { id: "objetivos", nome: "Objetivos", icone: Goal },
   { id: "faturas", nome: "Faturas", icone: Receipt },
+  { id: "personalizar", nome: "Personalizar", icone: Palette },
   { id: "definicoes", nome: "Definições", icone: Settings },
 ];
 
@@ -72,6 +74,7 @@ export function App() {
               {secao === "orcamentos" && <Orcamentos />}
               {secao === "objetivos" && <Objetivos />}
               {secao === "faturas" && <Faturas />}
+              {secao === "personalizar" && <div className="max-w-2xl rounded-2xl bg-surface p-6"><PainelPersonalizacao pc /></div>}
               {secao === "definicoes" && <Definicoes />}
             </main>
           </div>
@@ -101,10 +104,10 @@ function BotaoImportar({ grande = false }: { grande?: boolean }) {
   const { escolherFicheiro, escolherPasta } = useImportar();
   return (
     <div className={cn("flex items-center gap-2", grande && "flex-col sm:flex-row")}>
-      <button onClick={escolherFicheiro} className={cn("flex items-center gap-2 rounded-xl bg-brand font-semibold text-white", grande ? "h-12 px-6" : "h-10 px-4 text-sm")}>
+      <button onClick={escolherFicheiro} className={cn("flex items-center gap-2 rounded-xl bg-brand font-semibold text-on-brand", grande ? "h-12 px-6" : "h-10 px-4 text-sm")}>
         <Upload className="size-4" /> Importar ficheiro do telemóvel
       </button>
-      <button onClick={escolherPasta} title="Se descomprimiu o .zip" className={cn("flex items-center gap-2 rounded-xl text-ink-2 hover:bg-surface-2", grande ? "h-12 px-4" : "h-10 px-3 text-sm")}>
+      <button onClick={escolherPasta} title="Se descomprimiu o .zip" className={cn("sobre-fundo flex items-center gap-2 rounded-xl text-ink-2 hover:bg-surface-2", grande ? "h-12 px-4" : "h-10 px-3 text-sm")}>
         <FolderOpen className="size-4" /> Pasta
       </button>
     </div>

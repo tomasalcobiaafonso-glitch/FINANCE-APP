@@ -40,11 +40,32 @@ export const CategoriaPessoalZ = z.object({
   emoji: z.string().min(1).max(16),
 });
 
+/** Despesa ou receita que se repete todos os meses (renda, ordenado…). O telemóvel lembra no dia e regista com um toque. */
+export const RecorrenteZ = z.object({
+  id: uuid,
+  tipo: z.enum(["despesa", "receita"]),
+  valorCentimos: z.number().int().positive().max(99_999_999_99),
+  loja: z.string().max(120).nullable(),
+  categoria: CategoriaRefZ,
+  nota: z.string().max(2000),
+  /** Dia do mês (1–31; em meses mais curtos passa para o último dia). */
+  dia: z.number().int().min(1).max(31),
+  ativo: z.boolean(),
+  /** Último mês já tratado (registado ou saltado), "AAAA-MM". */
+  ultimoMes: z.string().regex(/^\d{4}-\d{2}$/).nullable(),
+  criadoEm: instante,
+  alteradoEm: instante,
+});
+
 export const DadosZ = z.object({
   versao: z.literal(VERSAO_FORMATO),
   pessoa: PessoaZ,
   movimentos: z.array(MovimentoZ),
   categorias: z.array(CategoriaPessoalZ),
+  /** Acrescentado mais tarde (opcional: ficheiros antigos continuam válidos). */
+  recorrentes: z.array(RecorrenteZ).max(200).optional(),
+  /** Dias marcados com "Hoje não gastei nada" (contam para os dias seguidos). */
+  diasSemGastos: z.array(dataISO).max(5000).optional(),
 });
 
 export const MIME_FATURA = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"] as const;
@@ -80,6 +101,7 @@ export const ManifestoZ = z.object({
 export type Pessoa = z.infer<typeof PessoaZ>;
 export type Movimento = z.infer<typeof MovimentoZ>;
 export type CategoriaPessoal = z.infer<typeof CategoriaPessoalZ>;
+export type Recorrente = z.infer<typeof RecorrenteZ>;
 export type Dados = z.infer<typeof DadosZ>;
 export type FaturaInfo = z.infer<typeof FaturaInfoZ>;
 export type Manifesto = z.infer<typeof ManifestoZ>;

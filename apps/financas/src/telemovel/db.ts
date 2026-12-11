@@ -3,7 +3,7 @@
  * a não ser pelo botão "Exportar", que gera o ficheiro .zip descrito em docs/formato-exportacao.md.
  */
 import { openDB, type IDBPDatabase } from "idb";
-import { criarExportacao, sha256Hex, MIME_FATURA, type CategoriaPessoal, type Exportacao, type FaturaGuardada, type MimeFatura, type Movimento, type Pessoa } from "@fc/formato";
+import { criarExportacao, sha256Hex, MIME_FATURA, type CategoriaPessoal, type Exportacao, type FaturaGuardada, type MimeFatura, type Movimento, type Pessoa, type Recorrente } from "@fc/formato";
 import { agoraISO, novoId } from "@/comum/util";
 
 declare const __APP_VERSAO__: string;
@@ -20,12 +20,15 @@ export interface UltimaExportacao { em: string; ficheiro: string; movimentos: nu
 
 let ligacao: Promise<IDBPDatabase> | null = null;
 export const db = () =>
-  (ligacao ??= openDB("financas-telemovel", 1, {
-    upgrade(d) {
-      d.createObjectStore("config");
-      d.createObjectStore("movimentos", { keyPath: "id" });
-      d.createObjectStore("faturas", { keyPath: "id" });
-      d.createObjectStore("categorias", { keyPath: "codigo" });
+  (ligacao ??= openDB("financas-telemovel", 2, {
+    upgrade(d, antes) {
+      if (antes < 1) {
+        d.createObjectStore("config");
+        d.createObjectStore("movimentos", { keyPath: "id" });
+        d.createObjectStore("faturas", { keyPath: "id" });
+        d.createObjectStore("categorias", { keyPath: "codigo" });
+      }
+      if (antes < 2) d.createObjectStore("recorrentes", { keyPath: "id" });
     },
   }));
 
@@ -117,6 +120,45 @@ export async function listarFaturasMeta(): Promise<FaturaMeta[]> {
 export const listarCategorias = async () => (await (await db()).getAll("categorias")) as CategoriaPessoal[];
 export const guardarCategoria = async (c: CategoriaPessoal) => (await db()).put("categorias", c);
 
+// ------------------------------------------------------------------ despesas e receitas fixas
+
+export const listarRecorrentes = async () => ((await (await db()).getAll("recorrentes")) as Recorrente[]).sort((a, b) => a.dia - b.dia || a.criadoEm.localeCompare(b.criadoEm));
+
+export async function guardarRecorrente(r: Omit<Recorrente, "id" | "criadoEm" | "alteradoEm"> & { id?: string }) {
+  const d = await db();
+  const antes = r.id ? ((await d.get("recorrentes", r.id)) as Recorrente | undefined) : undefined;
+  const agora = agoraISO();
+  const novo: Recorrente = { ...r, id: r.id ?? novoId(), loja: r.loja?.trim() || null, nota: r.nota.trim(), criadoEm: antes?.criadoEm ?? agora, alteradoEm: agora };
+  await d.put("recorrentes", novo);
+  return novo;
+}
+
+export const apagarRecorrente = async (id: string) => (await db()).delete("recorrentes", id);
+
+/** Marca o mês como tratado (registado ou "este mês não"). */
+export async function tratarMes(id: string, mes: string) {
+  const d = await db();
+  const r = (await d.get("recorrentes", id)) as Recorrente | undefined;
+  if (r) await d.put("recorrentes", { ...r, ultimoMes: mes, alteradoEm: agoraISO() });
+}
+
+// ------------------------------------------------------------------ dias sem gastos e NIF das lojas
+
+export const obterDiasSemGastos = async () => ((await (await db()).get("config", "diasSemGastos")) as string[] | undefined) ?? [];
+export async function marcarSemGastos(dia: string, sim: boolean) {
+  const d = await db();
+  const xs = new Set(await obterDiasSemGastos());
+  if (sim) xs.add(dia); else xs.delete(dia);
+  await d.put("config", [...xs].sort(), "diasSemGastos");
+}
+
+/** NIF do QR da fatura → nome da loja (aprendido neste telemóvel: o QR não traz o nome). */
+export const obterNifs = async () => ((await (await db()).get("config", "nifs")) as Record<string, string> | undefined) ?? {};
+export async function aprenderNif(nif: string, loja: string) {
+  const d = await db();
+  await d.put("config", { ...(await obterNifs()), [nif]: loja.trim() }, "nifs");
+}
+
 // ------------------------------------------------------------------ exportar / restaurar
 
 /** Gera o .zip. Por omissão só leva as faturas ainda não exportadas; `todas` leva todas (p.ex. para um PC novo). */
@@ -130,7 +172,7 @@ export async function exportar(todas = false) {
   const ficheiros = new Map<string, Uint8Array>();
   for (const f of faturas) if (usadas.has(f.id) && (todas || !f.exportadaEm)) ficheiros.set(f.id, new Uint8Array(await f.blob.arrayBuffer()));
   const r = await criarExportacao({
-    pessoa, movimentos, categorias: await listarCategorias(),
+    pessoa, movimentos, categorias: await listarCategorias(), recorrentes: await listarRecorrentes(), diasSemGastos: await obterDiasSemGastos(),
     faturas: faturas.filter((f) => usadas.has(f.id)).map(({ blob: _b, exportadaEm: _e, ...meta }) => meta),
     ficheiros, appVersao: APP_VERSAO,
   });
@@ -155,9 +197,11 @@ export async function marcarExportado(r: Awaited<ReturnType<typeof exportar>>) {
  * Substitui tudo o que está no telemóvel. Faturas que não vierem no ficheiro ficam em falta (são indicadas).
  */
 export async function restaurar(e: Exportacao) {
-  const tx = (await db()).transaction(["config", "movimentos", "faturas", "categorias"], "readwrite");
-  await Promise.all([tx.objectStore("movimentos").clear(), tx.objectStore("faturas").clear(), tx.objectStore("categorias").clear()]);
+  const tx = (await db()).transaction(["config", "movimentos", "faturas", "categorias", "recorrentes"], "readwrite");
+  await Promise.all([tx.objectStore("movimentos").clear(), tx.objectStore("faturas").clear(), tx.objectStore("categorias").clear(), tx.objectStore("recorrentes").clear()]);
   await tx.objectStore("config").put(e.dados.pessoa, "pessoa");
+  await tx.objectStore("config").put(e.dados.diasSemGastos ?? [], "diasSemGastos");
+  for (const r of e.dados.recorrentes ?? []) await tx.objectStore("recorrentes").put(r);
   for (const m of e.dados.movimentos) await tx.objectStore("movimentos").put(m);
   for (const c of e.dados.categorias) await tx.objectStore("categorias").put(c);
   for (const { info, bytes } of e.faturas.values()) {

@@ -76,6 +76,21 @@ Cada elemento de `faturas[]`:
 | `categoria.codigo` da lista de base, ou `pessoal-<nome-normalizado>` | as categorias dos dois juntam-se pelo código |
 | UTF-8 | acentos, emoji, aspas e quebras de linha passam intactos |
 
+### Campos opcionais (acrescentados depois; ficheiros sem eles continuam válidos)
+
+```json
+"recorrentes": [{
+  "id": "…", "tipo": "despesa", "valorCentimos": 75000, "loja": "Senhorio",
+  "categoria": { "codigo": "renda", "nome": "Renda" }, "nota": "",
+  "dia": 1, "ativo": true, "ultimoMes": "2026-12",
+  "criadoEm": "…", "alteradoEm": "…"
+}],
+"diasSemGastos": ["2026-12-03", "2026-12-07"]
+```
+
+- `recorrentes`: despesas e receitas fixas (renda, ordenado…). `dia` de 1 a 31; nos meses mais curtos conta o último dia. `ultimoMes` é o último mês já tratado (registado ou saltado). O PC usa-as nas previsões.
+- `diasSemGastos`: dias marcados com "Hoje não gastei nada", que contam para os dias seguidos.
+
 ## Verificações na leitura (nada é importado se alguma falhar)
 
 1. É um zip válido e completo, ou uma pasta com `manifesto.json`, que pode estar dentro de outra pasta.

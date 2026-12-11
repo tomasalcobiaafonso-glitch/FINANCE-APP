@@ -36,7 +36,7 @@ export function Sheet({ open, onClose, title, children, className }: { open: boo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 animate-[fade_.15s_ease-out] bg-black/40" onClick={onClose} />
-      <div ref={panel} className={cn("relative max-h-[92dvh] w-full animate-[slide-up_.22s_cubic-bezier(.2,.9,.3,1)] overflow-y-auto rounded-t-3xl bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform sm:max-w-lg sm:rounded-3xl", className)}>
+      <div ref={panel} className={cn("relative max-h-[92dvh] w-full animate-[slide-up_.22s_cubic-bezier(.2,.9,.3,1)] overflow-y-auto rounded-t-3xl bg-surface solido pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl transition-transform sm:max-w-lg sm:rounded-3xl", className)}>
         <div className="sticky top-0 z-10 bg-surface/95 px-5 pb-2 pt-2 backdrop-blur">
           <div className="mx-auto mb-2 h-1.5 w-10 cursor-grab touch-none rounded-full bg-border sm:hidden" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} aria-hidden />
           <div className="flex items-center justify-between">

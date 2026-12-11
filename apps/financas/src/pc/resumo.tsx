@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { LogoLoja } from "@/comum/logo";
 import { budgetStatus, goalProgress, normalizeMerchant } from "@fc/domain";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, diaLocal, eurC, mesDe, mudarMes, nomeMes } from "@/comum/util";
@@ -7,6 +8,7 @@ import { chaveOrcamento, JUNTOS, nomeDe } from "./db";
 import { agruparPorPessoa, movimentosDa, pessoasDa, rotulosMeses, seriesDe, seriesMensais, soma, ultimosMeses, variacao } from "./calc";
 import { BarrasHorizontais, BarrasMensais, Legenda, Medidor, NIVEL } from "./graficos";
 import { useNav } from "./nav";
+import { Emoji } from "@/comum/emoji";
 
 export function SeletorMes() {
   const { mes, setMes } = useNav();
@@ -70,7 +72,7 @@ export function Resumo() {
         <Kpi nome="Poupança" valor={eurC(poupanca)} tom={poupanca < 0 ? "neg" : undefined} testid="kpi-poupanca" />
         <Kpi nome="Taxa de poupança" valor={taxa === null ? "—" : `${taxa}%`} tom={taxa !== null && taxa < 0 ? "neg" : undefined} testid="kpi-taxa" />
       </div>
-      {mes === atual && gastoAnt > 0 && <p className="-mt-2 text-xs text-ink-3">Variações comparadas com o mesmo período de {nomeMes(mudarMes(mes, -1), false).toLowerCase()} (até ao dia {Number(ateDia)}).</p>}
+      {mes === atual && gastoAnt > 0 && <p className="sobre-fundo -mt-2 text-xs text-ink-3">Variações comparadas com o mesmo período de {nomeMes(mudarMes(mes, -1), false).toLowerCase()} (até ao dia {Number(ateDia)}).</p>}
 
       <Cartao titulo="Despesas por mês" acao={<Legenda series={series} />}>
         <BarrasMensais rotulos={rotulosMeses(meses)} series={seriesMensais(ms, ps, meses, "despesa")} destaque={mes} onEscolher={setMes} />
@@ -79,12 +81,12 @@ export function Resumo() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Cartao titulo={`Despesas por categoria · ${nomeMes(mes, false)}`} acao={<Legenda series={series} />}>
           {cats.length ? <BarrasHorizontais series={series} onEscolher={(c) => ir("movimentos", { mes, categoria: c })}
-            linhas={cats.map((c) => { const cat = categoriaDe(porCodigo, { categoria: { codigo: c.chave, nome: c.chave }, tipo: "despesa" }); return { chave: c.chave, valores: c.valores, rotulo: <>{cat.emoji} {cat.nome}</> }; })} />
+            linhas={cats.map((c) => { const cat = categoriaDe(porCodigo, { categoria: { codigo: c.chave, nome: c.chave }, tipo: "despesa" }); return { chave: c.chave, valores: c.valores, rotulo: <><Emoji e={cat.emoji} /> {cat.nome}</> }; })} />
             : <Vazio>Sem despesas neste mês.</Vazio>}
         </Cartao>
         <Cartao titulo={`Onde se gastou mais · ${nomeMes(mes, false)}`} acao={<Legenda series={series} />}>
           {lojas.length ? <BarrasHorizontais series={series} onEscolher={(l) => ir("movimentos", { mes, loja: nomeLoja.get(l) ?? l })}
-            linhas={lojas.map((l) => ({ chave: l.chave, valores: l.valores, rotulo: nomeLoja.get(l.chave) ?? l.chave }))} />
+            linhas={lojas.map((l) => ({ chave: l.chave, valores: l.valores, rotulo: <span className="inline-flex items-center gap-1.5"><LogoLoja loja={nomeLoja.get(l.chave) ?? l.chave} tamanho="sm" />{nomeLoja.get(l.chave) ?? l.chave}</span> }))} />
             : <Vazio>Sem lojas registadas neste mês.</Vazio>}
         </Cartao>
 
@@ -98,7 +100,7 @@ export function Resumo() {
               <ul className="space-y-2 text-sm">
                 {estadoOrc.lines.filter((l) => l.level !== "ok").sort((a, b) => b.usedPct - a.usedPct).slice(0, 4).map((l) => {
                   const c = porCodigo.get(l.categoryId);
-                  return <li key={l.categoryId}><p className="flex justify-between"><span>{c?.emoji} {c?.nome ?? l.categoryId}</span><span className="text-xs text-ink-2">{NIVEL[l.level].simbolo} {Number.isFinite(l.usedPct) ? `${Math.round(l.usedPct)}%` : "sem previsto"}</span></p><Medidor pct={l.usedPct} nivel={l.level} fina /></li>;
+                  return <li key={l.categoryId}><p className="flex justify-between"><span>{c && <Emoji e={c.emoji} />} {c?.nome ?? l.categoryId}</span><span className="text-xs text-ink-2">{NIVEL[l.level].simbolo} {Number.isFinite(l.usedPct) ? `${Math.round(l.usedPct)}%` : "sem previsto"}</span></p><Medidor pct={l.usedPct} nivel={l.level} fina /></li>;
                 })}
               </ul>
               {estadoOrc.lines.every((l) => l.level === "ok") && <p className="text-xs text-ink-3">✓ Todas as categorias estão abaixo de 80%.</p>}
@@ -114,7 +116,7 @@ export function Resumo() {
                 const g = goalProgress(o.alvoCentimos, atualC, { targetDate: o.prazo ? new Date(`${o.prazo}T12:00:00`) : null });
                 return (
                   <li key={o.id}>
-                    <p className="flex justify-between"><span>{o.emoji} {o.nome}</span><span className="tabular text-ink-2">{eurC(atualC, true)} / {eurC(o.alvoCentimos, true)}</span></p>
+                    <p className="flex justify-between"><span><Emoji e={o.emoji} /> {o.nome}</span><span className="tabular text-ink-2">{eurC(atualC, true)} / {eurC(o.alvoCentimos, true)}</span></p>
                     <div className="mt-1 h-1.5 rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand" style={{ width: `${g.pct}%` }} /></div>
                     {g.requiredMonthly !== null && g.remaining > 0 && <p className="mt-0.5 text-xs text-ink-3">Faltam {eurC(g.remaining, true)} · {eurC(g.requiredMonthly, true)}/mês até ao prazo</p>}
                   </li>

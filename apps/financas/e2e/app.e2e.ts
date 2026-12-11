@@ -8,7 +8,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import QRCode from "qrcode";
 import { chromium, devices, type Browser, type Page } from "playwright";
 
 const PORTA = 4179;
@@ -52,8 +53,10 @@ async function registar(p: Page, valor: string, loja: string, categoria: string,
   await p.getByRole("button", { name: categoria, exact: true }).first().click();
   if (o.nota) { await p.getByRole("button", { name: /Adicionar nota/ }).click(); await p.getByLabel("Nota").fill(o.nota); }
   if (o.fatura) await p.getByTestId("anexo").setInputFiles({ name: `fatura-${loja}.png`, mimeType: "image/png", buffer: PNG });
-  await p.getByRole("button", { name: "Guardar", exact: true }).click();
-  await p.getByRole("dialog").waitFor({ state: "detached" });
+  await p.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+  await p.getByRole("dialog", { name: "Novo movimento" }).waitFor({ state: "detached" });
+  // Registar o ordenado abre a festa do Payday: fecha-se com um toque
+  if (o.receita && categoria === "Salário") { const f = p.getByTestId("festa-payday"); await f.waitFor({ timeout: 3000 }); await f.click(); await f.waitFor({ state: "detached" }); }
 }
 
 async function exportar(p: Page, ficheiro: string, todas = false) {
@@ -229,6 +232,49 @@ async function main() {
     await pc2.getByRole("button", { name: "Objetivos" }).click();
     verificar((await pc2.getByTestId("objetivo").count()) === 1, "cópia restaura objetivos e as duas pessoas");
 
+    console.log("Novidades do telemóvel");
+    const t3 = await telemovel(b, "Rita");
+    // Dias seguidos: "Hoje não gastei nada" conta como dia registado
+    await t3.p.getByRole("button", { name: /Hoje não gastei nada/ }).click();
+    verificar((await t3.p.getByTestId("dias-seguidos").textContent()) === "1", "hoje sem gastos conta 1 dia seguido");
+    // Ordenado → festa do Payday (verificada dentro de registar)
+    await registar(t3.p, "1200", "Empresa", "Salário", { receita: true });
+    verificar(true, "registar o ordenado abre a festa do Payday");
+    // Despesa fixa: aparece no dia e regista com um toque
+    await t3.p.getByRole("button", { name: "Mais" }).click();
+    await t3.p.getByRole("button", { name: "Nova", exact: true }).click();
+    await t3.p.getByLabel("Valor").fill("750");
+    await t3.p.getByLabel("Loja").fill("Senhorio");
+    await t3.p.getByRole("button", { name: /Todas/ }).click(); await t3.p.getByLabel("Procurar categoria").fill("Renda");
+    await t3.p.getByRole("button", { name: "Renda", exact: true }).click();
+    await t3.p.getByLabel("Dia do mês").fill("1");
+    await t3.p.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+    await t3.p.getByRole("dialog").waitFor({ state: "detached" });
+    verificar((await t3.p.getByTestId("fixa").count()) === 1, "fixa aparece em Mais");
+    await t3.p.getByRole("button", { name: "Início" }).click();
+    await t3.p.getByTestId("fixa-pendente").getByRole("button", { name: "Registar" }).click();
+    await t3.p.getByTestId("fixa-pendente").waitFor({ state: "detached" });
+    verificar((await t3.p.getByTestId("gasto-mes").textContent())?.includes("750,00"), "fixa registada com um toque (750 €)");
+    verificar(await t3.p.getByTestId("kpi-previsao").count(), "indicadores do mês no início");
+    // QR da fatura lido de uma fotografia
+    const qr = await QRCode.toBuffer("A:500000000*B:999999990*C:PT*D:FS*E:N*F:20261201*G:FS 1/1*H:ABCD-1*I1:PT*N:2.32*O:12.40*Q:ab*R:1", { width: 400, margin: 4 });
+    await t3.p.getByTestId("fab").click();
+    await t3.p.getByTestId("anexo").setInputFiles({ name: "talao.png", mimeType: "image/png", buffer: qr });
+    await t3.p.waitForFunction(() => (document.querySelector('[aria-label="Valor"]') as HTMLInputElement)?.value === "12,40", null, { timeout: 5000 }).catch(() => {});
+    verificar((await t3.p.getByLabel("Valor").inputValue()) === "12,40", "QR da fotografia preenche o valor");
+    await t3.p.getByLabel("Loja").fill("Mercearia do Bairro");
+    await t3.p.getByRole("button", { name: "Supermercado", exact: true }).click();
+    await t3.p.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+    await t3.p.getByRole("dialog", { name: "Novo movimento" }).waitFor({ state: "detached" });
+    await t3.p.getByTestId("fab").click();
+    await t3.p.getByTestId("anexo").setInputFiles({ name: "talao2.png", mimeType: "image/png", buffer: qr });
+    await t3.p.waitForFunction(() => (document.querySelector('[aria-label="Loja"]') as HTMLInputElement)?.value === "Mercearia do Bairro", null, { timeout: 5000 }).catch(() => {});
+    verificar((await t3.p.getByLabel("Loja").inputValue()) === "Mercearia do Bairro", "da 2.ª vez a loja vem do NIF aprendido");
+    await t3.p.getByRole("button", { name: "Fechar" }).click();
+    const zip3 = unzipSync(new Uint8Array(readFileSync(await exportar(t3.p, "rita.zip"))));
+    const dados3 = JSON.parse(strFromU8(zip3["dados.json"]));
+    verificar(dados3.recorrentes?.length === 1 && dados3.diasSemGastos?.length === 1, "zip leva a fixa e o dia sem gastos");
+
     // Restaurar no telemóvel novo a partir do ficheiro exportado
     console.log("Telemóvel novo");
     const novo = await (await b.newContext({ ...devices["Pixel 7"], locale: "pt-PT" })).newPage();
@@ -249,7 +295,7 @@ async function main() {
       await foto(t1.p, "telemovel-novo", false);
     }
 
-    verificar(t1.erros.length + t2.erros.length + errosPC.length === 0, "sem erros de JavaScript", [...t1.erros, ...t2.erros, ...errosPC]);
+    verificar(t1.erros.length + t2.erros.length + t3.erros.length + errosPC.length === 0, "sem erros de JavaScript", [...t1.erros, ...t2.erros, ...t3.erros, ...errosPC]);
     await b.close();
   } finally {
     servidor.kill();

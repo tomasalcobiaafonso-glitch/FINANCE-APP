@@ -43,7 +43,7 @@ export function EcraFaturas() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold">Faturas</h1>
+        <h1 className="sobre-fundo text-2xl font-semibold">Faturas</h1>
         <p className="text-sm text-ink-3">{lista.length ? `${lista.length} guardada${lista.length > 1 ? "s" : ""} neste telemóvel${porExportar ? ` · ${porExportar} por exportar` : ""}` : "Ainda não há faturas"}</p>
       </header>
       {lista.length === 0 ? (

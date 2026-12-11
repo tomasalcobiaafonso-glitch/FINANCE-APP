@@ -1,5 +1,5 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
-import { DadosZ, EXTENSAO, ManifestoZ, NOME_FORMATO, VERSAO_FORMATO, type CategoriaPessoal, type FaturaInfo, type Manifesto, type MimeFatura, type Movimento, type Pessoa } from "./esquema";
+import { DadosZ, EXTENSAO, ManifestoZ, NOME_FORMATO, VERSAO_FORMATO, type CategoriaPessoal, type FaturaInfo, type Manifesto, type MimeFatura, type Movimento, type Pessoa, type Recorrente } from "./esquema";
 
 export const sha256Hex = async (bytes: Uint8Array) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -17,6 +17,8 @@ export interface PedidoExportacao {
   pessoa: Pessoa;
   movimentos: Movimento[];
   categorias: CategoriaPessoal[];
+  recorrentes?: Recorrente[];
+  diasSemGastos?: string[];
   /** Todas as faturas referenciadas pelos movimentos (só metadados). */
   faturas: FaturaGuardada[];
   /** Conteúdo das faturas a incluir neste zip (normalmente: as que ainda não foram exportadas). */
@@ -41,7 +43,7 @@ export function movimentosCsv(movimentos: Movimento[]) {
 export async function criarExportacao(p: PedidoExportacao): Promise<{ zip: Uint8Array; nomeFicheiro: string; manifesto: Manifesto }> {
   const agora = p.agora ?? new Date();
   const movimentos = [...p.movimentos].sort((a, b) => a.data.localeCompare(b.data) || a.criadoEm.localeCompare(b.criadoEm));
-  const dados = DadosZ.parse({ versao: VERSAO_FORMATO, pessoa: p.pessoa, movimentos, categorias: p.categorias });
+  const dados = DadosZ.parse({ versao: VERSAO_FORMATO, pessoa: p.pessoa, movimentos, categorias: p.categorias, recorrentes: p.recorrentes ?? [], diasSemGastos: [...new Set(p.diasSemGastos ?? [])].sort() });
   const dadosBytes = strToU8(JSON.stringify(dados, null, 2));
 
   const referenciadas = new Set(movimentos.flatMap((m) => m.faturas));

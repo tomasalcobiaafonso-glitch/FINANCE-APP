@@ -57,6 +57,26 @@ describe("exportar → importar (ida e volta)", () => {
     expect(r.faturas.get(F2)!.info.nomeOriginal).toBe("fatura café.pdf");
   });
 
+  it("leva as despesas fixas e os dias sem gastos; ficheiros antigos sem eles continuam válidos", async () => {
+    const renda = { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tipo: "despesa" as const, valorCentimos: 75000, loja: "Senhorio", categoria: { codigo: "renda", nome: "Renda" }, nota: "", dia: 1, ativo: true, ultimoMes: "2026-12", criadoEm: "2026-12-01T10:00:00.000Z", alteradoEm: "2026-12-01T10:00:00.000Z" };
+    const { zip } = await criarExportacao({ ...(await pedido()), recorrentes: [renda], diasSemGastos: ["2026-12-03", "2026-12-02", "2026-12-03"] });
+    const r = await lerExportacao(zip);
+    expect(r.dados.recorrentes).toEqual([renda]);
+    expect(r.dados.diasSemGastos).toEqual(["2026-12-02", "2026-12-03"]);
+
+    // Um ficheiro de uma versão anterior da app (sem estes campos) lê-se igual
+    const f = unzipSync(zip);
+    const dados = JSON.parse(strFromU8(f["dados.json"]));
+    delete dados.recorrentes; delete dados.diasSemGastos;
+    f["dados.json"] = strToU8(JSON.stringify(dados));
+    const man = JSON.parse(strFromU8(f["manifesto.json"]));
+    man.dadosSha256 = await sha256Hex(f["dados.json"]);
+    f["manifesto.json"] = strToU8(JSON.stringify(man));
+    const antigo = await lerExportacao(zipSync(f));
+    expect(antigo.dados.recorrentes).toBeUndefined();
+    expect(antigo.dados.movimentos).toHaveLength(4);
+  });
+
   it("o zip tem manifesto, dados, CSV legível no Excel e a pasta faturas/", async () => {
     const { zip } = await criarExportacao(await pedido());
     const nomes = Object.keys(unzipSync(zip)).sort();

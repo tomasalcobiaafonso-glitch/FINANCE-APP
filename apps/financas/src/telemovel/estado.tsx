@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { CATEGORIAS_BASE, juntarCategorias, type Categoria, type Movimento, type Pessoa } from "@fc/formato";
+import { CATEGORIAS_BASE, juntarCategorias, type Categoria, type Movimento, type Pessoa, type Recorrente } from "@fc/formato";
 import { normalizeMerchant } from "@fc/domain";
 import * as bd from "./db";
 
@@ -14,6 +14,9 @@ interface Estado {
   porCodigo: Map<string, Categoria>;
   lojas: Loja[];
   ultimaExportacao: bd.UltimaExportacao | undefined;
+  recorrentes: Recorrente[];
+  diasSemGastos: string[];
+  nifs: Record<string, string>;
   recarregar: () => Promise<void>;
 }
 
@@ -22,14 +25,15 @@ export const useEstado = () => useContext(Ctx)!;
 
 export function EstadoProvider({ children }: { children: React.ReactNode }) {
   const [s, set] = useState<Omit<Estado, "recarregar" | "categorias" | "porCodigo" | "lojas"> & { pessoais: Awaited<ReturnType<typeof bd.listarCategorias>> }>({
-    pronto: false, pessoa: undefined, movimentos: [], faturas: new Map(), ultimaExportacao: undefined, pessoais: [],
+    pronto: false, pessoa: undefined, movimentos: [], faturas: new Map(), ultimaExportacao: undefined, pessoais: [], recorrentes: [], diasSemGastos: [], nifs: {},
   });
 
   const recarregar = useCallback(async () => {
-    const [pessoa, movimentos, faturas, pessoais, ultimaExportacao] = await Promise.all([
+    const [pessoa, movimentos, faturas, pessoais, ultimaExportacao, recorrentes, diasSemGastos, nifs] = await Promise.all([
       bd.obterPessoa(), bd.listarMovimentos(), bd.listarFaturasMeta(), bd.listarCategorias(), bd.obterUltimaExportacao(),
+      bd.listarRecorrentes(), bd.obterDiasSemGastos(), bd.obterNifs(),
     ]);
-    set({ pronto: true, pessoa, movimentos, faturas: new Map(faturas.map((f) => [f.id, f])), pessoais, ultimaExportacao });
+    set({ pronto: true, pessoa, movimentos, faturas: new Map(faturas.map((f) => [f.id, f])), pessoais, ultimaExportacao, recorrentes, diasSemGastos, nifs });
   }, []);
   useEffect(() => { void recarregar(); }, [recarregar]);
 

@@ -52,7 +52,7 @@ export function EcraExportar() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold">Exportar para o PC</h1>
+        <h1 className="sobre-fundo text-2xl font-semibold">Exportar para o PC</h1>
         <p className="text-sm text-ink-3">Gera um ficheiro .zip com todos os movimentos e as faturas.</p>
       </header>
 
@@ -84,7 +84,7 @@ export function EcraExportar() {
 
       <div className="space-y-2">
         <button onClick={() => exportar()} disabled={aExportar || !movimentos.length}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-base font-semibold text-white disabled:opacity-50">
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-base font-semibold text-on-brand disabled:opacity-50">
           <Send className="size-5" /> {aExportar ? "A preparar…" : "Exportar e enviar"}
         </button>
         <button onClick={() => exportar(true)} disabled={aExportar || !movimentos.length}
@@ -158,7 +158,7 @@ export function Restaurar({ compacto = false }: { compacto?: boolean }) {
             {pessoa && movimentos.length > 0 && <p className="rounded-xl bg-warning/10 px-3 py-2 text-warning">Isto substitui os {movimentos.length} movimentos que estão agora neste telemóvel{pessoa.id !== lido.dados.pessoa.id ? ` (de ${pessoa.nome})` : ""}.</p>}
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setLido(null)} className="h-12 rounded-xl bg-surface-2 font-medium">Cancelar</button>
-              <button onClick={confirmar} className="h-12 rounded-xl bg-brand font-semibold text-white">Restaurar</button>
+              <button onClick={confirmar} className="h-12 rounded-xl bg-brand font-semibold text-on-brand">Restaurar</button>
             </div>
           </div>
         )}

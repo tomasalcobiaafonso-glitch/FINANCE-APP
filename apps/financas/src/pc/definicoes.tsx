@@ -70,7 +70,7 @@ export function Definicoes() {
         <p className="mb-3 text-sm text-ink-3">Os dados do PC ficam só neste browser. Faça uma cópia de vez em quando (p.ex. para o Google Drive) — inclui orçamentos, objetivos, personalizações e faturas.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={async () => { const b = await bd.criarBackup(); descarregar(new Blob([b.zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }), b.nome); }}
-            className="flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white"><Download className="size-4" /> Criar cópia ({faturas.length} faturas)</button>
+            className="flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand"><Download className="size-4" /> Criar cópia ({faturas.length} faturas)</button>
           <button onClick={() => inputBackup.current?.click()} className="flex h-10 items-center gap-1.5 rounded-xl bg-surface-2 px-4 text-sm font-medium"><Upload className="size-4" /> Restaurar cópia</button>
           <input ref={inputBackup} type="file" accept=".zip" hidden data-testid="restaurar-backup" onChange={async (e) => {
             const f = e.target.files?.[0]; e.target.value = "";

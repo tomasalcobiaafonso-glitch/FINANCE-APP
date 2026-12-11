@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Emoji } from "@/comum/emoji";
 import { budgetStatus } from "@fc/domain";
 import { Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useToast } from "@/comum/toast";
@@ -68,7 +69,7 @@ export function Orcamentos() {
               const c = porCodigo.get(l.categoryId);
               return (
                 <tr key={l.categoryId} data-testid="linha-orcamento">
-                  <td className="py-2.5"><button onClick={() => ir("movimentos", { mes, categoria: l.categoryId })} className="hover:underline">{c?.emoji} {c?.nome ?? l.categoryId}</button></td>
+                  <td className="py-2.5"><button onClick={() => ir("movimentos", { mes, categoria: l.categoryId })} className="hover:underline">{c && <Emoji e={c.emoji} />} {c?.nome ?? l.categoryId}</button></td>
                   <td className="py-2.5"><CampoValor valor={l.planned} rotulo={`Previsto para ${c?.nome ?? l.categoryId}`} onGuardar={(v) => guardar({ ...linhas, [l.categoryId]: v })} /></td>
                   <td className="tabular py-2.5">{eurC(l.actual)}</td>
                   <td className="py-2.5 pr-3"><Medidor pct={l.usedPct} nivel={l.level} /></td>
@@ -86,7 +87,7 @@ export function Orcamentos() {
             {despesa.map((c) => <option key={c.codigo} value={c.codigo}>{c.emoji} {c.nome}{gasto[c.codigo] ? ` — gasto ${eurC(gasto[c.codigo]!)}` : ""}</option>)}
           </select>
           <button disabled={!adicionar} onClick={() => { void guardar({ ...linhas, [adicionar]: Math.max(1000, Math.ceil((gasto[adicionar] ?? 0) / 1000) * 1000) }); setAdicionar(""); }}
-            className="flex h-10 items-center gap-1 rounded-xl bg-brand px-4 text-sm font-semibold text-white disabled:opacity-40"><Plus className="size-4" /> Adicionar</button>
+            className="flex h-10 items-center gap-1 rounded-xl bg-brand px-4 text-sm font-semibold text-on-brand disabled:opacity-40"><Plus className="size-4" /> Adicionar</button>
         </div>
       </Cartao>
 
@@ -97,7 +98,7 @@ export function Orcamentos() {
               const c = porCodigo.get(codigo);
               return (
                 <li key={codigo} className="flex items-center justify-between py-2">
-                  <span>{c?.emoji} {c?.nome ?? codigo}</span>
+                  <span>{c && <Emoji e={c.emoji} />} {c?.nome ?? codigo}</span>
                   <span className="flex items-center gap-3"><span className="tabular text-ink-2">{eurC(v)}</span>
                     <button onClick={() => guardar({ ...linhas, [codigo]: Math.ceil(v / 1000) * 1000 })} className="text-xs font-medium text-brand hover:underline">Pôr no orçamento</button></span>
                 </li>

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { LogoLoja } from "@/comum/logo";
+import { Emoji } from "@/comum/emoji";
 import { Download, Paperclip, Search, X } from "lucide-react";
 import { normalizeMerchant } from "@fc/domain";
 import { cn, dataCurta, descarregar, eurC, mesDe, nomeMes, pesquisavel } from "@/comum/util";
@@ -102,8 +104,8 @@ export function Movimentos() {
                 <tr key={m.id} className="hover:bg-surface-2/60" data-testid="linha-movimento">
                   <td className="whitespace-nowrap px-4 py-2.5 text-ink-2">{dataCurta(m.data)}</td>
                   {visao === JUNTOS && <td className="whitespace-nowrap px-2 py-2.5"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: corPessoa(p) }} />{p ? nomeDe(p) : "?"}</span></td>}
-                  <td className="max-w-56 truncate px-2 py-2.5 font-medium">{m.loja ?? <span className="text-ink-3">—</span>}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5"><button onClick={() => setCategoria(m.categoria.codigo)} className="hover:underline">{c.emoji} {c.nome}</button></td>
+                  <td className="max-w-56 px-2 py-2.5 font-medium">{m.loja ? <span className="flex items-center gap-2"><LogoLoja loja={m.loja} tamanho="sm" /><span className="truncate">{m.loja}</span></span> : <span className="text-ink-3">—</span>}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5"><button onClick={() => setCategoria(m.categoria.codigo)} className="hover:underline"><Emoji e={c.emoji} /> {c.nome}</button></td>
                   <td className="max-w-64 truncate px-2 py-2.5 text-ink-2" title={m.nota}>{m.nota}</td>
                   <td className="px-2 py-2.5">
                     {m.faturas.map((id) => <button key={id} onClick={() => setFatura(id)} aria-label="Ver fatura" className="rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"><Paperclip className="size-4" /></button>)}

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { LogoLoja } from "@/comum/logo";
 import { Paperclip, Trash2 } from "lucide-react";
 import type { Movimento } from "@fc/formato";
 import { useToast } from "@/comum/toast";
@@ -30,7 +31,7 @@ export function ListaMovimentos({ movimentos, vazio }: { movimentos: Movimento[]
         const total = lista.reduce((s, m) => s + (m.tipo === "receita" ? m.valorCentimos : -m.valorCentimos), 0);
         return (
           <section key={dia}>
-            <div className="mb-1.5 flex items-baseline justify-between px-1 text-xs font-medium text-ink-3">
+            <div className="sobre-fundo mb-1.5 flex items-baseline justify-between px-1 text-xs font-medium text-ink-3">
               <h3>{nomeDia(dia)}</h3>
               <span className="tabular">{total > 0 ? "+" : total < 0 ? "−" : ""}{eurC(Math.abs(total))}</span>
             </div>
@@ -83,7 +84,7 @@ function Linha({ m, onApagar }: { m: Movimento; onApagar: () => void }) {
         onPointerCancel={() => { arrasto.current = null; mover(0, true); }}
         onClick={(e) => { if (el.current?.dataset.aberto) { e.preventDefault(); mover(0, true); return; } abrir(m); }}
         className="relative flex w-full touch-pan-y items-center gap-3 bg-surface px-4 py-3 text-left active:bg-surface-2">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xl" aria-hidden>{cat.emoji}</span>
+        <LogoLoja loja={m.loja} emoji={cat.emoji} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 truncate font-medium">
             {m.loja ?? cat.nome}
