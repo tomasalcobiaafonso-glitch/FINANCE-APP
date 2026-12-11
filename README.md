@@ -13,6 +13,10 @@ App privada para duas pessoas registarem e acompanharem o dinheiro da casa — *
 </p>
 <p><img src="docs/img/pc-resumo-juntos.png" width="640" alt="PC — resumo dos dois"></p>
 
+**Endereços:**
+* Telemóvel: https://tomasalcobiaafonso-glitch.github.io/FINANCE-APP/telemovel/ → Chrome → ⋮ → *Instalar app*
+* PC: https://tomasalcobiaafonso-glitch.github.io/FINANCE-APP/pc/
+
 👉 **Como instalar e usar: [docs/guia.md](docs/guia.md)** (passo a passo, sem termos técnicos).
 
 ## O que faz

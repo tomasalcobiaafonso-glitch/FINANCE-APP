@@ -2,6 +2,12 @@
 
 Não precisam de instalar nada no computador nem de ter um PC ligado. A app é um site; os dados ficam guardados **dentro do browser** de cada aparelho.
 
+Endereços desta instalação:
+* **Telemóvel:** https://tomasalcobiaafonso-glitch.github.io/FINANCE-APP/telemovel/
+* **PC:** https://tomasalcobiaafonso-glitch.github.io/FINANCE-APP/pc/
+
+(Já está publicada — pode saltar o passo 1.)
+
 ## 1. Pôr a app online (uma vez, ~5 minutos)
 
 A app é publicada de graça no **GitHub Pages**. O que fica público é só o *programa* (os ficheiros da app) — **os vossos dados nunca vão para lá**.
