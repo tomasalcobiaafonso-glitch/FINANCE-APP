@@ -105,12 +105,12 @@ async function main() {
     const conteudo = unzipSync(new Uint8Array(readFileSync(zip1)));
     verificar(["manifesto.json", "dados.json", "movimentos.csv"].every((f) => f in conteudo) && Object.keys(conteudo).some((f) => f.startsWith("faturas/")), "zip tem manifesto, dados, csv e faturas/");
 
-    console.log("Telemóvel 2 (Ana)");
-    const t2 = await telemovel(b, "Ana");
+    console.log("Telemóvel 2 (Filipa)");
+    const t2 = await telemovel(b, "Filipa");
     await registar(t2.p, "30", "Continente", "Supermercado");
     await registar(t2.p, "8,50", "Padaria Lisboa", "Restaurantes");
     await registar(t2.p, "900", "Empresa", "Salário", { receita: true });
-    const zip2 = await exportar(t2.p, "ana.zip");
+    const zip2 = await exportar(t2.p, "filipa.zip");
 
     console.log("PC");
     const pc = await (await b.newContext({ viewport: { width: 1400, height: 900 }, locale: "pt-PT", acceptDownloads: true })).newPage();
@@ -122,12 +122,12 @@ async function main() {
     verificar(c1.includes("primeira vez") && c1.includes("Tomás"), "confirmação diz que é uma pessoa nova", c1);
     await confirmarImportacao(pc);
     await pc.getByRole("tab", { name: "Juntos" }).waitFor();
-    verificar((await pc.getByRole("tab").allTextContents()).join("|") === "Tomás|Ana|Juntos", "separadores Tomás, Ana e Juntos", await pc.getByRole("tab").allTextContents());
+    verificar((await pc.getByRole("tab").allTextContents()).join("|") === "Tomás|Filipa|Juntos", "separadores Tomás, Filipa e Juntos", await pc.getByRole("tab").allTextContents());
     verificar((await pc.getByTestId("kpi-gasto").textContent())?.startsWith("110,90"), "Juntos: gasto = 110,90 €", await pc.getByTestId("kpi-gasto").textContent());
     verificar((await pc.getByTestId("kpi-recebido").textContent()) === "2400,00 €" || (await pc.getByTestId("kpi-recebido").textContent())?.replace(/\s/g, "") === "2400,00€", "Juntos: recebido = 2400 €", await pc.getByTestId("kpi-recebido").textContent());
     await foto(pc, "pc-resumo-juntos");
-    await pc.getByRole("tab", { name: "Ana" }).click();
-    verificar((await pc.getByTestId("kpi-gasto").textContent())?.startsWith("38,50"), "Ana: gasto = 38,50 €");
+    await pc.getByRole("tab", { name: "Filipa" }).click();
+    verificar((await pc.getByTestId("kpi-gasto").textContent())?.startsWith("38,50"), "Filipa: gasto = 38,50 €");
 
     // Movimentos
     await pc.getByRole("tab", { name: "Juntos" }).click();
@@ -208,7 +208,7 @@ async function main() {
     await t2.p.getByTestId("movimento").filter({ hasText: "Padaria" }).click();
     await t2.p.getByLabel("Apagar movimento").click();
     await t2.p.waitForTimeout(300);
-    const zip2b = await exportar(t2.p, "ana-2.zip");
+    const zip2b = await exportar(t2.p, "filipa-2.zip");
     await pc.getByTestId("importar-ficheiro").setInputFiles(zip2b);
     const c3 = await confirmarImportacao(pc);
     verificar(/Apagados\s*$|1Apagados/.test(c3.replace(/\s+/g, "")) || c3.includes("foi apagado"), "confirmação mostra 1 apagado", c3);
@@ -260,7 +260,7 @@ async function main() {
     // Restaurar a cópia num "PC novo"
     const pc2 = await (await b.newContext({ viewport: { width: 1400, height: 900 }, locale: "pt-PT" })).newPage();
     await pc2.goto(`${URL_BASE}/pc/#/x/definicoes`);
-    // Sem pessoas não há Definições: importa-se a Ana primeiro e depois restaura-se tudo
+    // Sem pessoas não há Definições: importa-se a Filipa primeiro e depois restaura-se tudo
     await pc2.getByTestId("importar-ficheiro").setInputFiles(zip2b);
     await confirmarImportacao(pc2);
     await pc2.getByRole("button", { name: "Definições" }).click();
