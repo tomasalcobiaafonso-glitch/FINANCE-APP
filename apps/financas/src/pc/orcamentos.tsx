@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { EntradaValor } from "@/comum/valor";
 import { Emoji } from "@/comum/emoji";
 import { budgetStatus } from "@fc/domain";
 import { Copy, Plus, Sparkles, Trash2 } from "lucide-react";
@@ -73,7 +74,7 @@ export function Orcamentos() {
                   <td className="py-2.5"><CampoValor valor={l.planned} rotulo={`Previsto para ${c?.nome ?? l.categoryId}`} onGuardar={(v) => guardar({ ...linhas, [l.categoryId]: v })} /></td>
                   <td className="tabular py-2.5">{eurC(l.actual)}</td>
                   <td className="py-2.5 pr-3"><Medidor pct={l.usedPct} nivel={l.level} /></td>
-                  <td className="whitespace-nowrap py-2.5 text-right text-xs text-ink-2">{NIVEL[l.level].simbolo} {Math.round(l.usedPct)}%{l.deviation > 0 && <span className="text-negative"> (+{eurC(l.deviation, true)})</span>}</td>
+                  <td className="whitespace-nowrap py-2.5 text-right text-xs text-ink-2">{NIVEL[l.level].simbolo} {Math.round(l.usedPct)}%{l.deviation > 0 && <span className="text-negative"> (+{eurC(l.deviation)})</span>}</td>
                   <td className="py-2.5 pl-2 text-right"><button onClick={() => { const { [l.categoryId]: _x, ...resto } = linhas; void guardar(resto); }} aria-label={`Tirar ${c?.nome ?? l.categoryId} do orçamento`} className="rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-negative"><Trash2 className="size-4" /></button></td>
                 </tr>
               );
@@ -119,12 +120,10 @@ export function CampoValor({ valor, rotulo, onGuardar }: { valor: number; rotulo
   const v = texto.trim() === "" ? 0 : lerValor(texto);
   const invalido = texto.trim() !== "" && (!Number.isFinite(v) || v < 0);
   return (
-    <span className="relative block">
-      <input value={texto} onChange={(e) => setTexto(e.target.value)} aria-label={rotulo} inputMode="decimal" aria-invalid={invalido}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        onBlur={() => { if (!invalido && Number.isFinite(v) && v !== valor) onGuardar(v); else if (invalido) setTexto(valorParaTexto(valor)); }}
-        className={cn("tabular h-9 w-full rounded-lg border bg-bg pl-2 pr-6 text-right", invalido ? "border-negative" : "border-border")} />
-      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-3">€</span>
-    </span>
+    <EntradaValor value={texto} onChange={setTexto} aria-label={rotulo} aria-invalid={invalido}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      onBlur={() => { if (!invalido && Number.isFinite(v) && v !== valor) onGuardar(v); else if (invalido) setTexto(valorParaTexto(valor)); }}
+      sufixo={<span className="ml-1 text-xs text-ink-3">€</span>}
+      className={cn("h-9 w-full items-center justify-end rounded-lg border bg-bg px-2", invalido ? "border-negative" : "border-border")} />
   );
 }

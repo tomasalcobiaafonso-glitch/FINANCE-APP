@@ -337,6 +337,11 @@ async function main() {
     await t3.p.getByTestId("anexo").setInputFiles({ name: "talao2.png", mimeType: "image/png", buffer: qr });
     await t3.p.waitForFunction(() => (document.querySelector('[aria-label="Loja"]') as HTMLInputElement)?.value === "Mercearia do Bairro", null, { timeout: 5000 }).catch(() => {});
     verificar((await t3.p.getByLabel("Loja").inputValue()) === "Mercearia do Bairro", "da 2.ª vez a loja vem do NIF aprendido");
+    // Valor com 2 casas: enquanto se escreve aparece o ",00" a cinzento; ao sair fica escrito
+    await t3.p.getByLabel("Valor").fill("12");
+    verificar((await t3.p.getByTestId("resto-valor").first().textContent()) === ",00", "ao escrever 12 aparece ,00 a cinzento");
+    await t3.p.getByLabel("Loja").focus();
+    verificar((await t3.p.getByLabel("Valor").inputValue()) === "12,00", "ao sair do campo fica 12,00");
     await t3.p.getByRole("button", { name: "Fechar" }).click();
     const zip3 = unzipSync(new Uint8Array(readFileSync(await exportar(t3.p, "rita.zip"))));
     const dados3 = JSON.parse(strFromU8(zip3["dados.json"]));

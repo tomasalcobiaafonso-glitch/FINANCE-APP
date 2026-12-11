@@ -98,20 +98,20 @@ export function Indicadores() {
         <Tile nome="Compras" valor={String(r.compras)} testid="pc-kpi-compras" extra={<Sparkline valores={tendencia.compras} rotulos={rotulos} formatar={String} />} />
         <Tile nome="Ticket médio" valor={eurC(r.habitos.ticketMedio)} testid="pc-kpi-ticket" ajuda="Valor médio de cada despesa." extra={<Sparkline valores={tendencia.ticket} rotulos={rotulos} />} />
         <Tile nome="Dias úteis vs fim de semana" testid="pc-kpi-semana" ajuda="Média gasta por dia em dias úteis e ao fim de semana."
-          valor={<span className="flex items-baseline gap-3"><span>{eurC(r.habitos.uteis.media, true)}</span><span className="text-base text-ink-3">vs</span><span>{eurC(r.habitos.fimDeSemana.media, true)}</span></span>}
+          valor={<span className="flex items-baseline gap-3"><span>{eurC(r.habitos.uteis.media)}</span><span className="text-base text-ink-3">vs</span><span>{eurC(r.habitos.fimDeSemana.media)}</span></span>}
           sub={r.habitos.uteis.media && r.habitos.fimDeSemana.media ? fraseFimDeSemana(r.habitos.fimDeSemana.media / r.habitos.uteis.media) : "por dia útil · por dia de fim de semana"} />
         <Tile nome="Dia mais caro" testid="pc-kpi-dia-caro" ajuda="Sem contar as despesas fixas (renda, assinaturas…). Clique para ver os movimentos desse dia." valor={r.habitos.diaMaisCaro ? eurC(r.habitos.diaMaisCaro.valor) : "—"}
           sub={r.habitos.diaMaisCaro && <>{dataCurta(r.habitos.diaMaisCaro.data)}{r.habitos.diaSemanaMaisCaro && <> · em média, a {NOMES_DIA[r.habitos.diaSemanaMaisCaro.dia]} é o dia mais caro</>}</>}
           onClick={r.habitos.diaMaisCaro ? () => ir("movimentos", { dia: r.habitos.diaMaisCaro!.data }) : undefined} />
         <Tile nome="Efeito café" testid="pc-kpi-cafe" ajuda="Despesas abaixo de 5 €: pequenas, mas somam." valor={eurC(r.habitos.cafe.total)}
-          sub={`${plural(r.habitos.cafe.vezes, "compra", "compras")} abaixo de 5 €${umMes ? "" : ` · ${eurC(r.habitos.cafe.porMes, true)}/mês`}`} />
+          sub={`${plural(r.habitos.cafe.vezes, "compra", "compras")} abaixo de 5 €${umMes ? "" : ` · ${eurC(r.habitos.cafe.porMes)}/mês`}`} />
         <Tile nome="Delivery" testid="pc-kpi-delivery" valor={eurC(r.habitos.delivery.total)} sub={`${plural(r.habitos.delivery.vezes, "pedido", "pedidos")} · ${pctTxt(r.habitos.delivery.pct)} do gasto`} />
         <Tile nome="Lojas frequentes" testid="pc-kpi-lojas" largo valor={null}
           extra={r.habitos.lojasFrequentes.length ? (
             <ul className="mt-1 space-y-1.5 text-sm">
               {r.habitos.lojasFrequentes.map((l) => (
                 <li key={l.loja}><button onClick={() => ir("movimentos", { loja: l.loja })} className="flex w-full items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-surface-2">
-                  <LogoLoja loja={l.loja} tamanho="sm" /><span className="truncate">{l.loja}</span><span className="tabular ml-auto text-ink-2">{l.vezes}×</span><span className="tabular w-20 text-right text-ink-3">{eurC(l.total, true)}</span>
+                  <LogoLoja loja={l.loja} tamanho="sm" /><span className="truncate">{l.loja}</span><span className="tabular ml-auto text-ink-2">{l.vezes}×</span><span className="tabular w-20 text-right text-ink-3">{eurC(l.total)}</span>
                 </button></li>
               ))}
             </ul>) : <p className="text-sm text-ink-3">Sem lojas registadas.</p>} />
@@ -147,12 +147,12 @@ export function Indicadores() {
             <ul className="mt-2 space-y-1 text-sm">
               {r.tendencia.medias.map((x) => (
                 <li key={x.meses} className="flex justify-between gap-2 whitespace-nowrap"><span className="text-ink-2">vs média {x.meses} meses</span>
-                  <span className={cn("tabular font-medium", x.variacao === null ? "text-ink-3" : x.variacao > 0 ? "text-negative" : "text-positive")}>{x.media === null ? "sem dados" : `${pctTxt(x.variacao, true)} (${eurC(x.media, true)})`}</span></li>
+                  <span className={cn("tabular font-medium", x.variacao === null ? "text-ink-3" : x.variacao > 0 ? "text-negative" : "text-positive")}>{x.media === null ? "sem dados" : `${pctTxt(x.variacao, true)} (${eurC(x.media)})`}</span></li>
               ))}
             </ul>} />
         <Tile nome="Categoria que mais subiu" testid="pc-kpi-subiu" ajuda="Média mensal no período comparada com a dos 3 meses anteriores (subidas a partir de 10 €)."
           valor={r.tendencia.subiu ? <span className="text-lg">{nomeCat(r.tendencia.subiu.codigo)}</span> : "—"}
-          sub={r.tendencia.subiu ? `+${eurC(r.tendencia.subiu.diferenca, true)}/mês (${eurC(r.tendencia.subiu.antes, true)} → ${eurC(r.tendencia.subiu.agora, true)})` : "Nenhuma subiu de forma relevante"} />
+          sub={r.tendencia.subiu ? `+${eurC(r.tendencia.subiu.diferenca)}/mês (${eurC(r.tendencia.subiu.antes)} → ${eurC(r.tendencia.subiu.agora)})` : "Nenhuma subiu de forma relevante"} />
         <Tile nome="Inflação pessoal" testid="pc-kpi-inflacao" ajuda="Quanto mudou o valor médio de cada compra nas mesmas lojas (pelo menos 2 compras em cada período), ponderado pelo gasto."
           valor={pctTxt(r.tendencia.inflacao?.pct, true)}
           sub={r.tendencia.inflacao ? `nas mesmas ${plural(r.tendencia.inflacao.lojas, "loja", "lojas")}, vs ${r.tendencia.inflacao.base === "ano" ? "há um ano" : "o período anterior"}` : "Ainda sem compras repetidas para comparar"} />
@@ -164,10 +164,10 @@ export function Indicadores() {
             <div className="mt-1 space-y-2">
               <Legenda series={ps.map((p) => ({ id: p.id, nome: nomeDe(p), cor: corPessoa(p) }))} />
               <Partes semLegenda partes={r.casal.pagoPor.map((x) => { const p = ps.find((y) => y.id === x.pessoaId)!; return { nome: nomeDe(p), valor: x.valor, cor: corPessoa(p) }; })} />
-              <ul className="flex flex-wrap gap-x-5 text-sm">{r.casal.pagoPor.map((x) => <li key={x.pessoaId}>{nomeDe(ps.find((y) => y.id === x.pessoaId)!)}: <b className="tabular">{x.pct}%</b> <span className="tabular text-ink-3">({eurC(x.valor, true)})</span></li>)}</ul>
+              <ul className="flex flex-wrap gap-x-5 text-sm">{r.casal.pagoPor.map((x) => <li key={x.pessoaId}>{nomeDe(ps.find((y) => y.id === x.pessoaId)!)}: <b className="tabular">{x.pct}%</b> <span className="tabular text-ink-3">({eurC(x.valor)})</span></li>)}</ul>
             </div>} />
           <Tile nome="Contribuição para objetivos" testid="pc-kpi-contrib" valor={eurC(r.casal.contribuicoes.reduce((s, x) => s + x.valor, 0))} sub="no período"
-            extra={r.casal.contribuicoes.length > 0 && <ul className="mt-2 space-y-0.5 text-sm">{r.casal.contribuicoes.map((x) => { const p = x.pessoaId ? ps.find((y) => y.id === x.pessoaId) : null; return <li key={x.pessoaId ?? "-"} className="flex items-center gap-1.5">{p ? <span className="size-2 rounded-sm" style={{ background: corPessoa(p) }} /> : null}{p ? nomeDe(p) : "Os dois"}<span className="tabular ml-auto">{eurC(x.valor, true)}</span></li>; })}</ul>} />
+            extra={r.casal.contribuicoes.length > 0 && <ul className="mt-2 space-y-0.5 text-sm">{r.casal.contribuicoes.map((x) => { const p = x.pessoaId ? ps.find((y) => y.id === x.pessoaId) : null; return <li key={x.pessoaId ?? "-"} className="flex items-center gap-1.5">{p ? <span className="size-2 rounded-sm" style={{ background: corPessoa(p) }} /> : null}{p ? nomeDe(p) : "Os dois"}<span className="tabular ml-auto">{eurC(x.valor)}</span></li>; })}</ul>} />
         </Grupo>
       )}
 
@@ -180,7 +180,7 @@ export function Indicadores() {
           onClick={() => ir("orcamentos")} />
         <Tile nome="Categorias em risco" testid="pc-kpi-risco" ajuda="Categorias do orçamento que, ao ritmo atual, vão passar do previsto."
           valor={r.metas.orcamento ? String(r.metas.orcamento.emRisco.length) : "—"} extra={r.metas.orcamento && r.metas.orcamento.emRisco.length > 0 && (
-            <ul className="mt-2 space-y-1 text-sm">{r.metas.orcamento.emRisco.slice(0, 4).map((l) => <li key={l.codigo} className="flex justify-between gap-2"><span className="truncate">{nomeCat(l.codigo)}</span><span className="tabular shrink-0 text-warning">! {eurC(l.projetado, true)} / {eurC(l.previsto, true)}</span></li>)}</ul>)} />
+            <ul className="mt-2 space-y-1 text-sm">{r.metas.orcamento.emRisco.slice(0, 4).map((l) => <li key={l.codigo} className="flex justify-between gap-2"><span className="truncate">{nomeCat(l.codigo)}</span><span className="tabular shrink-0 text-warning">! {eurC(l.projetado)} / {eurC(l.previsto)}</span></li>)}</ul>)} />
         <Tile nome="Previsão dos objetivos" testid="pc-kpi-objetivos" ajuda="Ao ritmo das contribuições dos últimos 3 meses." largo valor={null} extra={r.metas.objetivos.length ? (
           <ul className="mt-1 space-y-1.5 text-sm">
             {r.metas.objetivos.map((o) => (
@@ -190,13 +190,13 @@ export function Indicadores() {
           </ul>) : <p className="text-sm text-ink-3">Sem objetivos ativos.</p>} />
         <Tile nome="Fundo de emergência" testid="pc-kpi-emergencia" ajuda="Quantos meses de despesas essenciais o fundo aguenta (média dos últimos 3 meses)."
           valor={r.metas.emergencia ? `${String(r.metas.emergencia.meses).replace(".", ",")} meses` : "—"}
-          sub={r.metas.emergencia ? `${eurC(r.metas.emergencia.fundo, true)} (${fundo!.origem}) · ${eurC(r.metas.emergencia.mensal, true)}/mês essenciais` : "Crie um objetivo “Emergência” ou indique o valor no Simulador"} />
+          sub={r.metas.emergencia ? `${eurC(r.metas.emergencia.fundo)} (${fundo!.origem}) · ${eurC(r.metas.emergencia.mensal)}/mês essenciais` : "Crie um objetivo “Emergência” ou indique o valor no Simulador"} />
       </Grupo>
 
       <Grupo titulo="🧾 Faturas">
         <Tile nome="Despesas com fatura" testid="pc-kpi-fatura" valor={pctTxt(r.faturas.comFatura)} extra={<Sparkline valores={tendencia.fatura} rotulos={rotulos} formatar={(v) => `${v}%`} />} />
         <Tile nome="Despesas grandes sem fatura" testid="pc-kpi-sem-fatura" ajuda="Despesas a partir de 50 € sem fatura anexada." largo
-          valor={r.faturas.grandesSemFatura.vezes ? `${r.faturas.grandesSemFatura.vezes} · ${eurC(r.faturas.grandesSemFatura.total, true)}` : "0 ✓"}
+          valor={r.faturas.grandesSemFatura.vezes ? `${r.faturas.grandesSemFatura.vezes} · ${eurC(r.faturas.grandesSemFatura.total)}` : "0 ✓"}
           extra={r.faturas.grandesSemFatura.lista.length > 0 && <ul className="mt-2 space-y-1 text-sm">{r.faturas.grandesSemFatura.lista.map((m) => (
             <li key={m.id}><button onClick={() => ir("movimentos", { dia: m.data })} className="flex w-full items-center gap-2 rounded-lg px-1 text-left hover:bg-surface-2">
               <span className="w-14 shrink-0 text-ink-3">{dataCurta(m.data)}</span><span className="truncate">{m.loja ?? categoriaDe(porCodigo, m).nome}</span><span className="tabular ml-auto">{eurC(m.valorCentimos)}</span></button></li>
@@ -242,7 +242,7 @@ function Partes({ partes, semLegenda }: { partes: { nome: string; valor: number;
       </div>
       {!semLegenda && (
         <ul className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ink-2">
-          {partes.map((p) => <li key={p.nome} className="flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: p.cor }} />{p.nome} <span className="tabular">{eurC(p.valor, true)}</span></li>)}
+          {partes.map((p) => <li key={p.nome} className="flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: p.cor }} />{p.nome} <span className="tabular">{eurC(p.valor)}</span></li>)}
         </ul>
       )}
     </div>

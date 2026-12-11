@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EntradaValor } from "@/comum/valor";
 import { Emoji } from "@/comum/emoji";
 import { goalProgress } from "@fc/domain";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -87,7 +88,7 @@ function CartaoObjetivo({ o, donoNome, onEditar }: { o: Objetivo; donoNome: stri
           ? segmentos.map((x) => <div key={x.id} style={{ width: `${Math.max(0, (x.v / Math.max(o.alvoCentimos, atual)) * 100)}%`, background: x.cor }} />)
           : <div className="bg-brand" style={{ width: `${g.pct}%` }} />}
       </div>
-      {segmentos.length > 1 && <ul className="mt-1.5 flex gap-4 text-xs text-ink-2">{segmentos.map((x) => <li key={x.id} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: x.cor }} />{x.nome} <span className="tabular">{eurC(x.v, true)}</span></li>)}</ul>}
+      {segmentos.length > 1 && <ul className="mt-1.5 flex gap-4 text-xs text-ink-2">{segmentos.map((x) => <li key={x.id} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: x.cor }} />{x.nome} <span className="tabular">{eurC(x.v)}</span></li>)}</ul>}
       {!o.concluidoEm && (
         <p className="mt-2 text-xs text-ink-2">
           {g.requiredMonthly !== null ? <>Para chegar a tempo: <b className="tabular">{eurC(g.requiredMonthly)}</b> por mês.</> : "Sem prazo."}
@@ -96,8 +97,8 @@ function CartaoObjetivo({ o, donoNome, onEditar }: { o: Objetivo; donoNome: stri
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" inputMode="decimal" aria-label={`Valor para ${o.nome}`}
-          onKeyDown={(e) => e.key === "Enter" && contribuir(1)} className="tabular h-9 w-28 rounded-lg border border-border bg-bg px-2 text-right text-sm" />
+        <EntradaValor value={valor} onChange={setValor} aria-label={`Valor para ${o.nome}`}
+          onKeyDown={(e) => e.key === "Enter" && contribuir(1)} className="h-9 w-32 items-center justify-end rounded-lg border border-border bg-bg px-2 text-sm" />
         {pessoas.length > 1 && (
           <select value={quem} onChange={(e) => setQuem(e.target.value)} aria-label="Quem" className="h-9 rounded-lg border border-border bg-bg px-2 text-sm">
             {pessoas.map((p) => <option key={p.id} value={p.id}>{nomeDe(p)}</option>)}
@@ -163,7 +164,7 @@ function FormObjetivo({ o, donoInicial, pessoas, onFim }: { o: Objetivo | null; 
       </div>
       <label className="block space-y-1"><span className="font-medium">Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} autoFocus className={campo} placeholder="Férias em agosto" /></label>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block space-y-1"><span className="font-medium">Quanto (€)</span><input value={alvo} onChange={(e) => setAlvo(e.target.value)} inputMode="decimal" className={cn(campo, "tabular")} placeholder="2000" aria-label="Valor alvo" /></label>
+        <label className="block space-y-1"><span className="font-medium">Quanto (€)</span><EntradaValor value={alvo} onChange={setAlvo} className={cn(campo, "flex items-center")} aria-label="Valor alvo" /></label>
         <label className="block space-y-1"><span className="font-medium">Até quando <span className="font-normal text-ink-3">(opcional)</span></span><input type="date" value={prazo} min={diaLocal()} onChange={(e) => setPrazo(e.target.value)} className={campo} aria-label="Prazo" /></label>
       </div>
       <label className="block space-y-1"><span className="font-medium">De quem</span>
@@ -172,7 +173,7 @@ function FormObjetivo({ o, donoInicial, pessoas, onFim }: { o: Objetivo | null; 
           {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
       </label>
-      {!o && <label className="block space-y-1"><span className="font-medium">Já têm algum valor guardado? <span className="font-normal text-ink-3">(opcional)</span></span><input value={inicial} onChange={(e) => setInicial(e.target.value)} inputMode="decimal" className={cn(campo, "tabular")} placeholder="0,00" aria-label="Valor inicial" /></label>}
+      {!o && <label className="block space-y-1"><span className="font-medium">Já têm algum valor guardado? <span className="font-normal text-ink-3">(opcional)</span></span><EntradaValor value={inicial} onChange={setInicial} className={cn(campo, "flex items-center")} aria-label="Valor inicial" /></label>}
       <div className="flex gap-2 pt-2">
         {o && <button type="button" onClick={apagar} aria-label="Apagar objetivo" className="grid size-11 place-items-center rounded-xl bg-surface-2 text-negative"><Trash2 className="size-4" /></button>}
         <button type="button" onClick={onFim} className="h-11 flex-1 rounded-xl bg-surface-2 font-medium">Cancelar</button>

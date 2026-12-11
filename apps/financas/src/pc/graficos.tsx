@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cn, eurC } from "@/comum/util";
+import { cn, eurC, eurEixo } from "@/comum/util";
 
 export interface Serie { id: string; nome: string; cor: string; valores: number[] }
 
@@ -45,7 +45,7 @@ export function BarrasMensais({ rotulos, series, destaque, onEscolher, altura = 
         <div className="pointer-events-none absolute inset-0 left-12">
           {linhas.map((v) => (
             <div key={v} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(v / topo) * 100}%` }}>
-              <span className="tabular absolute -left-12 -translate-y-1/2 text-[11px] text-ink-3">{eurC(v, true)}</span>
+              <span className="tabular absolute -left-12 -translate-y-1/2 text-[11px] text-ink-3">{eurEixo(v)}</span>
             </div>
           ))}
         </div>
@@ -153,7 +153,7 @@ export function Medidor({ pct, nivel, fina = false }: { pct: number; nivel: keyo
 }
 
 /** Linha pequena (tendência) para um indicador. O último ponto fica marcado; passar o rato mostra o valor de cada mês. */
-export function Sparkline({ valores, rotulos, formatar = (v) => eurC(v, true), largura = 120, altura = 32 }: {
+export function Sparkline({ valores, rotulos, formatar = (v) => eurC(v), largura = 120, altura = 32 }: {
   valores: number[]; rotulos: string[]; formatar?: (v: number) => string; largura?: number; altura?: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -200,7 +200,7 @@ export function Linhas({ series, rotulos, altura = 220 }: { series: Serie[]; rot
       <div className="relative ml-14" style={{ height: altura }}>
         {linhas.map((v) => (
           <div key={v} className="pointer-events-none absolute inset-x-0 border-t border-border" style={{ top: y(v) }}>
-            <span className="tabular absolute -left-14 w-12 -translate-y-1/2 text-right text-[11px] text-ink-3">{eurC(v, true)}</span>
+            <span className="tabular absolute -left-14 w-12 -translate-y-1/2 text-right text-[11px] text-ink-3">{eurEixo(v)}</span>
           </div>
         ))}
         <svg viewBox={`0 0 ${W} ${altura}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible"
@@ -221,7 +221,7 @@ export function Linhas({ series, rotulos, altura = 220 }: { series: Serie[]; rot
             {series.map((s) => (
               <p key={s.id} className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-1.5 text-ink-2"><span className="h-0.5 w-3 rounded" style={{ background: s.cor }} />{s.nome}</span>
-                <span className="tabular font-semibold">{eurC(s.valores[hover]!, true)}</span>
+                <span className="tabular font-semibold">{eurC(s.valores[hover]!)}</span>
               </p>
             ))}
           </div>

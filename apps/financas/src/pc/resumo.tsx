@@ -118,9 +118,9 @@ export function Resumo() {
                 const g = goalProgress(o.alvoCentimos, atualC, { targetDate: o.prazo ? new Date(`${o.prazo}T12:00:00`) : null });
                 return (
                   <li key={o.id}>
-                    <p className="flex justify-between"><span><Emoji e={o.emoji} /> {o.nome}</span><span className="tabular text-ink-2">{eurC(atualC, true)} / {eurC(o.alvoCentimos, true)}</span></p>
+                    <p className="flex justify-between"><span><Emoji e={o.emoji} /> {o.nome}</span><span className="tabular text-ink-2">{eurC(atualC)} / {eurC(o.alvoCentimos)}</span></p>
                     <div className="mt-1 h-1.5 rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand" style={{ width: `${g.pct}%` }} /></div>
-                    {g.requiredMonthly !== null && g.remaining > 0 && <p className="mt-0.5 text-xs text-ink-3">Faltam {eurC(g.remaining, true)} · {eurC(g.requiredMonthly, true)}/mês até ao prazo</p>}
+                    {g.requiredMonthly !== null && g.remaining > 0 && <p className="mt-0.5 text-xs text-ink-3">Faltam {eurC(g.remaining)} · {eurC(g.requiredMonthly)}/mês até ao prazo</p>}
                   </li>
                 );
               })}

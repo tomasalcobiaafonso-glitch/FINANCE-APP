@@ -136,14 +136,14 @@ export function Indicadores() {
   const vsMedia = k.media3 ? Math.round(((k.previsao - k.media3) / k.media3) * 100) : null;
 
   const cartoes: { id: string; emoji: string; titulo: string; valor: string; sub?: React.ReactNode; ajuda: string }[] = [
-    { id: "dia", emoji: "📆", titulo: "Por dia", valor: eurC(k.mediaDiaria, true), sub: `em ${k.diasDecorridos} ${k.diasDecorridos === 1 ? "dia" : "dias"}`, ajuda: "Média gasta por dia este mês, até hoje." },
+    { id: "dia", emoji: "📆", titulo: "Por dia", valor: eurC(k.mediaDiaria), sub: `em ${k.diasDecorridos} ${k.diasDecorridos === 1 ? "dia" : "dias"}`, ajuda: "Média gasta por dia este mês, até hoje." },
     {
-      id: "previsao", emoji: "🔮", titulo: "Previsão do mês", valor: eurC(k.previsao, true),
+      id: "previsao", emoji: "🔮", titulo: "Previsão do mês", valor: eurC(k.previsao),
       sub: vsMedia === null ? "ao ritmo atual" : <span className={vsMedia > 5 ? "text-negative" : vsMedia < -5 ? "text-positive" : undefined}>{vsMedia > 0 ? "+" : ""}{vsMedia}% vs média 3 meses</span>,
       ajuda: "Se continuar a gastar a este ritmo, mais as despesas fixas que ainda faltam este mês.",
     },
     ...(k.diasAteOrdenado !== null ? [{ id: "ordenado", emoji: "💼", titulo: "Ordenado", valor: k.diasAteOrdenado === 0 ? "hoje!" : `${k.diasAteOrdenado} ${k.diasAteOrdenado === 1 ? "dia" : "dias"}`, sub: k.diasAteOrdenado === 0 ? "🤑" : "até ao próximo", ajuda: "Dias até ao próximo ordenado (da fixa Salário, ou do dia em que costuma cair)." }] : []),
-    { id: "compras", emoji: "🛍️", titulo: "Compras", valor: String(k.compras), sub: k.compras ? `média ${eurC(k.ticketMedio, true)}` : undefined, ajuda: "Quantas despesas registou este mês e quanto custa cada uma, em média." },
+    { id: "compras", emoji: "🛍️", titulo: "Compras", valor: String(k.compras), sub: k.compras ? `média ${eurC(k.ticketMedio)}` : undefined, ajuda: "Quantas despesas registou este mês e quanto custa cada uma, em média." },
     ...(k.taxaPoupanca !== null ? [{ id: "poupanca", emoji: "🐷", titulo: "Poupança", valor: `${k.taxaPoupanca}%`, sub: "do que recebeu", ajuda: "Parte do que recebeu este mês que ainda não foi gasta." }] : []),
     ...(k.compras ? [{ id: "faturas", emoji: "🧾", titulo: "Com fatura", valor: `${k.comFatura}%`, sub: "das despesas", ajuda: "Despesas deste mês com a fatura guardada." }] : []),
   ];

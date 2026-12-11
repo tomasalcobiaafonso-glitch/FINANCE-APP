@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { EntradaValor } from "@/comum/valor";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn, diaLocal, eurC, lerValor, mesDe, mudarMes, nomeMes, nomeMesCurto, novoId, valorParaTexto } from "@/comum/util";
 import { useAnalise, useEstado } from "./estado";
@@ -94,7 +95,7 @@ export function Simulador() {
                 <div className="mt-2 flex items-center gap-3">
                   <input type="range" min={0} max={100} value={r.pct} onChange={(e) => mudar(r.id, { pct: Number(e.target.value) })} aria-label={`Percentagem de ${r.nome}`} className="flex-1 accent-[var(--color-brand)]" />
                   <label className="flex items-center gap-1 text-sm"><input type="number" min={0} max={100} value={r.pct} onChange={(e) => mudar(r.id, { pct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} aria-label={`${r.nome} (%)`} className={cn(inputCls, "tabular w-16 text-right")} />%</label>
-                  <span className="tabular w-24 text-right text-sm text-ink-2">{eurC(Math.round((rendimento * r.pct) / 100), true)}/mês</span>
+                  <span className="tabular w-24 text-right text-sm text-ink-2">{eurC(Math.round((rendimento * r.pct) / 100))}/mês</span>
                 </div>
               </li>
             ))}
@@ -131,7 +132,7 @@ export function Simulador() {
                   return (
                     <li key={r.id} data-testid="regra-real">
                       <p className="flex items-baseline justify-between gap-2 text-sm"><span>{TIPOS_BALDE[r.tipo].emoji} {r.nome} <span className="text-ink-3">{r.pct}%</span></span>
-                        <span className="tabular"><b>{eurC(real, true)}</b> <span className="text-ink-3">/ {eurC(alvo, true)}</span> <span className={ok ? "text-positive" : "text-warning"}>{ok ? "✓" : "!"}</span></span></p>
+                        <span className="tabular"><b>{eurC(real)}</b> <span className="text-ink-3">/ {eurC(alvo)}</span> <span className={ok ? "text-positive" : "text-warning"}>{ok ? "✓" : "!"}</span></span></p>
                       <div className="mt-1"><Medidor pct={alvo ? (real / alvo) * (gastar ? 80 : 100) : real ? 100 : 0} nivel={ok ? "ok" : "warning"} /></div>
                     </li>
                   );
@@ -143,9 +144,9 @@ export function Simulador() {
 
           <Cartao titulo={`Até ao fim de ${hoje.slice(0, 4)}`}>
             <dl className="grid grid-cols-3 gap-3">
-              <div><dt className="text-xs text-ink-3">Gasto previsto</dt><dd className="tabular text-xl font-semibold" data-testid="ano-gasto">{eurC(ano.gasto, true)}</dd></div>
-              <div><dt className="text-xs text-ink-3">Recebido previsto</dt><dd className="tabular text-xl font-semibold">{eurC(ano.recebido, true)}</dd></div>
-              <div><dt className="text-xs text-ink-3">Poupado no ano</dt><dd className={cn("tabular text-xl font-semibold", ano.poupado < 0 && "text-negative")}>{eurC(ano.poupado, true)}</dd></div>
+              <div><dt className="text-xs text-ink-3">Gasto previsto</dt><dd className="tabular text-xl font-semibold" data-testid="ano-gasto">{eurC(ano.gasto)}</dd></div>
+              <div><dt className="text-xs text-ink-3">Recebido previsto</dt><dd className="tabular text-xl font-semibold">{eurC(ano.recebido)}</dd></div>
+              <div><dt className="text-xs text-ink-3">Poupado no ano</dt><dd className={cn("tabular text-xl font-semibold", ano.poupado < 0 && "text-negative")}>{eurC(ano.poupado)}</dd></div>
             </dl>
             <p className="mt-2 text-xs text-ink-3">O que já aconteceu este ano mais a média dos últimos meses no tempo que falta.</p>
           </Cartao>
@@ -159,30 +160,30 @@ export function Simulador() {
         <Linhas rotulos={rotulos} series={[{ id: "r", nome: "Seguindo a regra", cor: CORES.regra, valores: projRegra }, { id: "a", nome: "Ao ritmo atual", cor: CORES.atual, valores: projAtual }]} />
         <div className="mt-5 overflow-x-auto">
           <table className="w-full text-sm" data-testid="tabela-previsao">
-            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1.5 font-medium">Daqui a</th><th className="py-1.5 text-right font-medium">Ao ritmo atual ({eurC(guardarAtual, true)}/mês)</th><th className="py-1.5 text-right font-medium">Seguindo a regra ({eurC(guardarRegra, true)}/mês)</th><th className="py-1.5 text-right font-medium">Diferença</th></tr></thead>
+            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1.5 font-medium">Daqui a</th><th className="py-1.5 text-right font-medium">Ao ritmo atual ({eurC(guardarAtual)}/mês)</th><th className="py-1.5 text-right font-medium">Seguindo a regra ({eurC(guardarRegra)}/mês)</th><th className="py-1.5 text-right font-medium">Diferença</th></tr></thead>
             <tbody className="divide-y divide-border">
               {hs.map((x) => {
                 const a = projetar(fundoAtual, guardarAtual, sim.retorno, x.meses).at(-1)!, r = projetar(fundoAtual, guardarRegra, sim.retorno, x.meses).at(-1)!;
                 return (
                   <tr key={x.id} className={cn(x.id === h.id && "bg-brand-soft/50")}>
                     <td className="py-2">{x.nome} <span className="text-xs text-ink-3">({nomeMes(mudarMes(mesDe(hoje), x.meses))})</span></td>
-                    <td className={cn("tabular py-2 text-right", a < 0 && "text-negative")}>{eurC(a, true)}</td>
-                    <td className="tabular py-2 text-right font-semibold">{eurC(r, true)}</td>
-                    <td className={cn("tabular py-2 text-right", r - a >= 0 ? "text-positive" : "text-ink-2")}>{r - a >= 0 ? "+" : ""}{eurC(r - a, true)}</td>
+                    <td className={cn("tabular py-2 text-right", a < 0 && "text-negative")}>{eurC(a)}</td>
+                    <td className="tabular py-2 text-right font-semibold">{eurC(r)}</td>
+                    <td className={cn("tabular py-2 text-right", r - a >= 0 ? "text-positive" : "text-ink-2")}>{r - a >= 0 ? "+" : ""}{eurC(r - a)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-ink-3">Começa em {eurC(fundoAtual, true)}{sim.retorno ? `, com ${String(sim.retorno).replace(".", ",")}% ao ano` : ""}. É uma estimativa: não conta com inflação nem com mudanças de rendimento.</p>
+        <p className="mt-2 text-xs text-ink-3">Começa em {eurC(fundoAtual)}{sim.retorno ? `, com ${String(sim.retorno).replace(".", ",")}% ao ano` : ""}. É uma estimativa: não conta com inflação nem com mudanças de rendimento.</p>
       </Cartao>
 
       <Cartao titulo="🛟 Fundo de emergência">
         {base.essenciais ? (
           <div className="space-y-2" data-testid="emergencia">
-            <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm"><span><b className="tabular">{eurC(fundoAtual, true)}</b> <span className="text-ink-3">de {eurC(alvoEmergencia, true)} ({sim.mesesEmergencia} meses × {eurC(base.essenciais, true)} essenciais)</span></span>
-              <span className="text-ink-2">{mesesEmerg === 0 ? "✓ Objetivo atingido" : mesesEmerg === null ? "Sem dinheiro a ir para a emergência" : `Faltam ${mesesEmerg} ${mesesEmerg === 1 ? "mês" : "meses"} a ${eurC(paraEmergencia, true)}/mês · ${nomeMes(mudarMes(mesDe(hoje), mesesEmerg))}`}</span></p>
+            <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm"><span><b className="tabular">{eurC(fundoAtual)}</b> <span className="text-ink-3">de {eurC(alvoEmergencia)} ({sim.mesesEmergencia} meses × {eurC(base.essenciais)} essenciais)</span></span>
+              <span className="text-ink-2">{mesesEmerg === 0 ? "✓ Objetivo atingido" : mesesEmerg === null ? "Sem dinheiro a ir para a emergência" : `Faltam ${mesesEmerg} ${mesesEmerg === 1 ? "mês" : "meses"} a ${eurC(paraEmergencia)}/mês · ${nomeMes(mudarMes(mesDe(hoje), mesesEmerg))}`}</span></p>
             <Medidor pct={alvoEmergencia ? (fundoAtual / alvoEmergencia) * 100 : 0} nivel="ok" />
           </div>
         ) : <p className="py-4 text-center text-sm text-ink-3">Ainda não há despesas essenciais suficientes para calcular.</p>}
@@ -200,10 +201,8 @@ function ValorInput({ valor, placeholder, onMudar, rotulo, desligado }: { valor:
   const [txt, setTxt] = useState(valor === null ? "" : valorParaTexto(valor));
   useEffect(() => { if (desligado) setTxt(valor === null ? "" : valorParaTexto(valor)); }, [valor, desligado]);
   return (
-    <label className="flex items-center gap-1">
-      <input inputMode="decimal" value={txt} placeholder={placeholder} disabled={desligado} aria-label={rotulo}
-        onChange={(e) => { setTxt(e.target.value); const v = e.target.value.trim() ? lerValor(e.target.value) : null; if (v === null || Number.isFinite(v)) onMudar(v === null ? null : Math.max(0, v)); }}
-        className="tabular h-9 w-28 rounded-lg border border-border bg-surface px-2.5 text-right text-sm disabled:opacity-60" /> €
-    </label>
+    <EntradaValor value={txt} vazio={placeholder} disabled={desligado} aria-label={rotulo}
+      onChange={(t) => { setTxt(t); const v = t.trim() ? lerValor(t) : null; if (v === null || Number.isFinite(v)) onMudar(v === null ? null : Math.max(0, v)); }}
+      className={cn("h-9 w-32 items-center justify-end rounded-lg border border-border bg-surface px-2.5 text-sm", desligado && "opacity-60")} />
   );
 }

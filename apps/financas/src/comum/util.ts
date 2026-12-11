@@ -2,8 +2,10 @@ export const cn = (...xs: (string | false | null | undefined)[]) => xs.filter(Bo
 
 const eur = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
 const eur0 = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-/** Formata cêntimos em euros: 1240 → "12,40 €". */
-export const eurC = (centimos: number, curto = false) => (curto ? eur0 : eur).format(centimos / 100);
+/** Formata cêntimos em euros, sempre com 2 casas: 1200 → "12,00 €". */
+export const eurC = (centimos: number) => eur.format(centimos / 100);
+/** Só para as marcas dos eixos dos gráficos (escala, não valores): 400000 → "4000 €". */
+export const eurEixo = (centimos: number) => eur0.format(centimos / 100);
 
 /** "12,40" / "12.4" / "1 234,5" / "1.234,50" → 1240 cêntimos (NaN se inválido). */
 export function lerValor(s: string): number {

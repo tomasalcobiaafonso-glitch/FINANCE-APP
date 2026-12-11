@@ -119,14 +119,14 @@ export function Calendario() {
             <div><dt className="text-xs text-ink-3">Dias com gastos</dt><dd className="tabular text-xl font-semibold" data-testid="dias-com-gastos">{comGastos}</dd></div>
             <div><dt className="text-xs text-ink-3">Dias sem gastos</dt><dd className="tabular text-xl font-semibold" data-testid="dias-sem-gastos">{sem}</dd></div>
             <div><dt className="text-xs text-ink-3">Mais dias seguidos sem gastar</dt><dd className="tabular text-xl font-semibold">{maiorSerie}</dd></div>
-            <div><dt className="text-xs text-ink-3">Dia mais caro</dt><dd>{top ? <button className="text-left hover:underline" onClick={() => ir("movimentos", { dia: top[0] })}><span className="tabular block text-xl font-semibold">{eurC(top[1].total, true)}</span><span className="text-xs text-ink-3">{nomeDia(top[0])}</span></button> : "—"}</dd></div>
+            <div><dt className="text-xs text-ink-3">Dia mais caro</dt><dd>{top ? <button className="text-left hover:underline" onClick={() => ir("movimentos", { dia: top[0] })}><span className="tabular block text-xl font-semibold">{eurC(top[1].total)}</span><span className="text-xs text-ink-3">{nomeDia(top[0])}</span></button> : "—"}</dd></div>
           </dl>
         </Cartao>
         <Cartao titulo="Média por dia da semana" className="lg:col-span-2">
           <ul className="flex h-36 items-end gap-3" aria-label="Média gasta por dia da semana">
             {mediaSemana.map((v, i) => (
               <li key={i} className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${NOMES_DIA[i]}: ${eurC(v)}`}>
-                <span className="tabular text-[11px] text-ink-2">{eurC(v, true)}</span>
+                <span className="tabular text-[11px] text-ink-2">{eurC(v)}</span>
                 <span className="w-full max-w-10 rounded-t-[4px] bg-brand" style={{ height: `${(v / maxSemana) * 75}%`, minHeight: v ? 2 : 0 }} />
                 <span className="text-[11px] text-ink-3">{NOMES_DIA[i]!.slice(0, 3)}</span>
               </li>

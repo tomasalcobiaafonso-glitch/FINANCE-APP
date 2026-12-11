@@ -244,7 +244,7 @@ function criarSlides(d: DadosWrapped, ps: { id: string; nome: string; cor: strin
         <Sobe atraso={0.7}><h2 className="text-4xl font-black">{c.nome}</h2><p className="mt-1 text-xl font-semibold">{eurC(top.valor)} · {Math.round((top.valor / d.gasto) * 100)}%</p></Sobe>
         <Sobe atraso={1.3} className="mt-7 w-full space-y-2 text-left">
           {d.categorias.slice(1, 4).map((x, k) => { const ci = cat(x.codigo); return (
-            <div key={x.codigo}><p className="flex justify-between text-sm"><span><Emoji e={ci.emoji} /> {ci.nome}</span><span className="tabular">{eurC(x.valor, true)}</span></p>
+            <div key={x.codigo}><p className="flex justify-between text-sm"><span><Emoji e={ci.emoji} /> {ci.nome}</span><span className="tabular">{eurC(x.valor)}</span></p>
               <span className="mt-1 block h-2 rounded-full bg-white/20"><span className="wrapped-barra block h-full rounded-full bg-white" style={{ width: `${(x.valor / top.valor) * 100}%`, animationDelay: `${1.5 + k * 0.2}s` }} /></span></div>
           ); })}
         </Sobe>
@@ -289,7 +289,7 @@ function criarSlides(d: DadosWrapped, ps: { id: string; nome: string; cor: strin
           <div className="flex h-14 w-full gap-1 overflow-hidden rounded-2xl">
             {d.porPessoa.map((x, k) => <span key={x.pessoaId} className="wrapped-barra grid h-full place-items-center text-sm font-bold" style={{ width: `${(x.valor / d.gasto) * 100}%`, background: ps[k]!.cor, animationDelay: `${0.8 + k * 0.25}s` }}>{Math.round((x.valor / d.gasto) * 100)}%</span>)}
           </div>
-          <ul className="mt-3 flex justify-between text-sm">{d.porPessoa.map((x, k) => <li key={x.pessoaId} className="flex items-center gap-1.5"><span className="size-3 rounded-sm" style={{ background: ps[k]!.cor }} />{ps[k]!.nome} · {eurC(x.valor, true)}</li>)}</ul>
+          <ul className="mt-3 flex justify-between text-sm">{d.porPessoa.map((x, k) => <li key={x.pessoaId} className="flex items-center gap-1.5"><span className="size-3 rounded-sm" style={{ background: ps[k]!.cor }} />{ps[k]!.nome} · {eurC(x.valor)}</li>)}</ul>
         </Sobe>
         <Sobe atraso={1.6}><p className="mt-6 text-lg">{ps.find((p) => p.id === mais.pessoaId)?.nome} pagou mais {Math.round((mais.valor / d.gasto) * 100) === 50 ? "— mas foi quase taco a taco!" : "desta vez. 💸"}</p></Sobe>
       </>
@@ -308,7 +308,7 @@ function criarSlides(d: DadosWrapped, ps: { id: string; nome: string; cor: strin
             <span className="text-[10px] text-white/70">{nomeMesCurto(`${e.chave}-${String(m + 1).padStart(2, "0")}`).slice(0, 3)}</span>
           </div>)}
         </div>
-        <Sobe atraso={1.4}><p className="text-xl">O mês mais caro foi <b>{nomeMes(`${e.chave}-${String(k + 1).padStart(2, "0")}`, false)}</b>: {eurC(max, true)}</p></Sobe>
+        <Sobe atraso={1.4}><p className="text-xl">O mês mais caro foi <b>{nomeMes(`${e.chave}-${String(k + 1).padStart(2, "0")}`, false)}</b>: {eurC(max)}</p></Sobe>
       </>
     );
   } });
@@ -328,7 +328,7 @@ function criarSlides(d: DadosWrapped, ps: { id: string; nome: string; cor: strin
       <p className="festa-sobe text-sm font-semibold uppercase tracking-[0.3em] text-white/80">{nome} em resumo</p>
       <Sobe atraso={0.3} className="mt-5 grid w-full grid-cols-2 gap-3 text-left">
         {[
-          ["💸", "Gasto", eurC(d.gasto, true)],
+          ["💸", "Gasto", eurC(d.gasto)],
           ["🧾", "Compras", String(d.compras)],
           ["🏆", "Categoria", d.categorias[0] ? cat(d.categorias[0].codigo).nome : "—"],
           ["🛍️", "Loja", d.topLoja?.loja ?? "—"],
@@ -405,7 +405,7 @@ function Poupanca({ d, ativo, juntos }: { d: DadosWrapped; ativo: boolean; junto
       {t >= 20 && <Chuva emojis={["🐷", "💰", "✨"]} n={10} />}
       <p className="festa-sobe text-lg text-white/85">Do que entrou, {juntos ? "guardaram" : "guardou"}</p>
       <h2 className="tabular my-4 text-8xl font-black">{t < 0 ? "−" : ""}{v}%</h2>
-      <Sobe atraso={0.8}><p className="text-xl">{eurC(d.recebido - d.gasto)} de {eurC(d.recebido, true)}</p></Sobe>
+      <Sobe atraso={0.8}><p className="text-xl">{eurC(d.recebido - d.gasto)} de {eurC(d.recebido)}</p></Sobe>
       <Sobe atraso={1.4}><p className="mt-6 text-lg text-white/90">{t >= 30 ? "Nível esquilo profissional. 🐿️" : t >= 20 ? "Acima dos 20% da regra 50/30/20! 🎯" : t >= 0 ? "Cada euro guardado conta. 💪" : "Gastou-se mais do que entrou. Próximo é melhor! 🌱"}</p></Sobe>
     </>
   );

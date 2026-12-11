@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { EntradaValor } from "@/comum/valor";
 import { Emoji } from "@/comum/emoji";
 import { Camera, ChevronDown, FileText, Paperclip, Plus, QrCode, Repeat, Search, Trash2, X } from "lucide-react";
 import { normalizeMerchant, suggestCategory } from "@fc/domain";
@@ -217,12 +218,9 @@ function Formulario({ m, o, onFim }: { m?: Movimento; o: OpcoesRegisto; onFim: (
           ))}
         </div>
 
-        <label className="flex items-baseline justify-center gap-2 py-2">
-          <span className="sr-only">Valor em euros</span>
-          <input ref={valorRef} value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d,.\s]/g, ""))} inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label="Valor"
-            className={cn("tabular w-full bg-transparent text-center text-5xl font-semibold tracking-tight outline-none placeholder:text-ink-3", tipo === "receita" && "text-positive")} />
-          <span className="text-3xl font-semibold text-ink-3">€</span>
-        </label>
+        <EntradaValor ref={valorRef} value={valor} onChange={setValor} aria-label="Valor" className="items-baseline justify-center py-2"
+          classeTexto="text-5xl font-semibold tracking-tight" classeInput={tipo === "receita" ? "text-positive" : undefined}
+          sufixo={<span className="ml-2 text-3xl font-semibold text-ink-3">€</span>} />
 
         <div>
           <input value={loja} onChange={(e) => escreverLoja(e.target.value)} placeholder={tipo === "despesa" ? "Onde? (ex.: Continente)" : "De onde? (ex.: Salário)"}
